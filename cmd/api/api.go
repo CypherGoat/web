@@ -136,12 +136,17 @@ type Transaction struct {
 	Address  string `json:"Address,omitempty"`
 	// DestinationAddress is the customer's payout address (Address above is
 	// the provider's deposit address).
-	DestinationAddress string    `json:"DestinationAddress,omitempty"`
-	EstimateAmount     float64   `json:"EstimateAmount,omitempty"`
-	ReceiveAmount      float64   `json:"ReceiveAmount,omitempty"`
-	Provider           string    `json:"Provider,omitempty"`
-	Id                 string    `json:"Id,omitempty"`
-	SendAmount         float64   `json:"SendAmount,omitempty"`
+	DestinationAddress string  `json:"DestinationAddress,omitempty"`
+	EstimateAmount     float64 `json:"EstimateAmount,omitempty"`
+	ReceiveAmount      float64 `json:"ReceiveAmount,omitempty"`
+	Provider           string  `json:"Provider,omitempty"`
+	Id                 string  `json:"Id,omitempty"`
+	SendAmount         float64 `json:"SendAmount,omitempty"`
+	// VerifiedSendAmount is SendAmount scaled to what the exchange reports
+	// actually receiving; only set on completed trades, 0 when unverifiable.
+	// SendAmount is just what was requested, so anything that rewards trade
+	// size must use this instead.
+	VerifiedSendAmount float64   `json:"VerifiedSendAmount,omitempty"`
 	Track              string    `json:"Track,omitempty"`
 	Status             string    `json:"Status,omitempty"`
 	KYC                string    `json:"KYC,omitempty"`

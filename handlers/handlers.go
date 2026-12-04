@@ -1058,8 +1058,14 @@ func largeTradeInviteCode(transaction api.Transaction) string {
 	if !transaction.Done || transaction.CGID == "" {
 		return ""
 	}
+	// Value the trade on what the exchange actually received, not the amount
+	// requested at creation: a swap "for" 2 BTC funded with 0.001 BTC must not
+	// earn a large-trade invite. Unverifiable trades don't qualify.
+	if transaction.VerifiedSendAmount <= 0 {
+		return ""
+	}
 
-	estimates, err := api.FetchEstimateFromAPI(transaction.Coin1, transaction.Coin2, transaction.SendAmount, false, transaction.Network1, transaction.Network2)
+	estimates, err := api.FetchEstimateFromAPI(transaction.Coin1, transaction.Coin2, transaction.VerifiedSendAmount, false, transaction.Network1, transaction.Network2)
 	if err != nil || estimates.TradeValue_fiat < api.LargeTradeThresholdUSD() {
 		return ""
 	}
