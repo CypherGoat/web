@@ -16,12 +16,12 @@
 package views
 
 templ About(){
-    @HeaderCustomTitle("About CypherGoat", "https://cyphergoat.com/about", "CypherGoat is a non-custodial crypto rate comparison and routing interface. Compare live rates from 20+ exchange providers without an account and without giving up custody of your funds."){
+    @HeaderCustomTitle("About CypherGoat", "https://cyphergoat.com/about", "CypherGoat is a non-custodial crypto rate comparison and routing interface. Compare live rates from " + PublicExchangeCount() + " exchange providers without an account and without giving up custody of your funds."){
     }
     <style>
     body {
         background-color: #0b0d14;
-        font-family: 'Inter', 'Segoe UI', 'Arial', sans-serif;
+        font-family: var(--cg-font);
         min-height: 100vh;
     }
 
@@ -196,7 +196,7 @@ templ Contact() {
         body {
             background-color: #0b0d14;
             color: #e0e0e0;
-            font-family: 'Inter', 'Segoe UI', 'Arial', sans-serif;
+            font-family: var(--cg-font);
         }
 
         .contact-shell {

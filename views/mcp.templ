@@ -17,11 +17,12 @@ package views
 
 templ MCP() {
 	@HeaderCustomTitle("CypherGoat MCP Server", "https://cyphergoat.com/mcp", "Swap crypto directly inside Claude. CypherGoat's MCP server lets AI assistants check live rates, compare exchanges, and initiate swaps natively.") {
+		@FontAwesome()
 	}
 	<style>
 	body {
 		background-color: #0b0d14;
-		font-family: 'Inter', 'Segoe UI', 'Arial', sans-serif;
+		font-family: var(--cg-font);
 		min-height: 100vh;
 	}
 
@@ -201,7 +202,7 @@ templ MCP() {
 	}
 
 	.mcp-cmd-table td:first-child {
-		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-family: var(--cg-mono);
 		color: #e9e2d1;
 		white-space: nowrap;
 	}
@@ -220,7 +221,7 @@ templ MCP() {
 		border: 1px solid rgba(255, 255, 255, 0.06);
 		border-radius: 14px;
 		padding: 1.25rem 1.5rem;
-		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-family: var(--cg-mono);
 		font-size: 0.875rem;
 		color: #e9e2d1;
 		line-height: 1.9;
@@ -325,7 +326,7 @@ templ MCP() {
 			<div class="mcp-feature-card">
 				<div class="mcp-feature-icon">📊</div>
 				<h3>Live Rate Comparison</h3>
-				<p>Compare swap rates across 20+ partnered exchanges in real time from inside a chat.</p>
+				<p>Compare swap rates across { PublicExchangeCount() } partnered exchanges in real time from inside a chat.</p>
 			</div>
 			<div class="mcp-feature-card">
 				<div class="mcp-feature-icon">🔒</div>

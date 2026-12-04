@@ -121,11 +121,12 @@ templ HuntSuccess(code, label string) {
 
 templ Monerokon2026(status map[string]PrizeStatus, huntClosed bool) {
 	@HeaderCustomTitle("CypherGoat × MoneroKon 2026", "https://cyphergoat.com/monerokon2026", "CypherGoat at MoneroKon 6 in Warsaw. Find hidden cards around the venue, enter the code, and win XMR prizes.") {
+		@FontAwesome()
 	}
 	<style>
 	body {
 		background-color: #0b0d14;
-		font-family: 'Inter', 'Segoe UI', 'Arial', sans-serif;
+		font-family: var(--cg-font);
 		min-height: 100vh;
 	}
 
@@ -306,7 +307,7 @@ templ Monerokon2026(status map[string]PrizeStatus, huntClosed bool) {
 		border: 1px solid rgba(255, 255, 255, 0.1);
 		color: #ffffff;
 		font-size: 1rem;
-		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-family: var(--cg-mono);
 		letter-spacing: 0.06em;
 		outline: none;
 		transition: border-color 0.2s;
@@ -422,7 +423,7 @@ templ Monerokon2026(status map[string]PrizeStatus, huntClosed bool) {
 	.hunt-share-btn:hover { background: #1a1a1a; }
 
 	.hunt-code-mono {
-		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-family: var(--cg-mono);
 		color: #ff8400;
 		background: rgba(255, 132, 0, 0.09);
 		padding: 0.15rem 0.5rem;
@@ -543,7 +544,7 @@ templ Monerokon2026(status map[string]PrizeStatus, huntClosed bool) {
 	.mk-code-example {
 		display: inline-block;
 		margin-top: 0.4rem;
-		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-family: var(--cg-mono);
 		font-size: 1.1rem;
 		color: #ff8400;
 		background: rgba(255, 132, 0, 0.09);

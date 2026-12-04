@@ -16,12 +16,130 @@
 package views
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/CypherGoat/web/i18n"
 )
+
+// Bump when static/styles.css, static/css/* or static/js/* change.
+const assetVersion = "2026112901"
+
+func assetURL(path string) string {
+	return path + "?v=" + assetVersion
+}
+
+func defaultSiteDescription(ctx context.Context) string {
+	return tf(ctx, "meta.site.description", PublicExchangeCount(), PublicCoinCount())
+}
+
+func defaultSocialDescription(ctx context.Context) string {
+	return tf(ctx, "meta.social.description", PublicExchangeCount())
+}
+
+func jsonLDScript(v interface{}) string {
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return "<script type=\"application/ld+json\">{}</script>"
+	}
+	return "<script type=\"application/ld+json\">\n" + string(b) + "\n</script>"
+}
+
+func organizationJSONLD(ctx context.Context) string {
+	return jsonLDScript(map[string]interface{}{
+		"@context":    "https://schema.org",
+		"@type":       "FinancialService",
+		"name":        "CypherGoat",
+		"url":         "https://cyphergoat.com",
+		"inLanguage":  langCode(ctx),
+		"description": tf(ctx, "meta.org.description", PublicExchangeCount()),
+		"sameAs": []string{
+			"https://x.com/cyphergoatcom",
+			"https://github.com/cyphergoat",
+			"https://medium.com/@cyphergoat",
+		},
+	})
+}
+
+func faqJSONLD(ctx context.Context) string {
+	qa := func(q, a string) map[string]interface{} {
+		return map[string]interface{}{
+			"@type": "Question",
+			"name":  q,
+			"acceptedAnswer": map[string]interface{}{
+				"@type": "Answer",
+				"text":  a,
+			},
+		}
+	}
+	return jsonLDScript(map[string]interface{}{
+		"@context":   "https://schema.org",
+		"@type":      "FAQPage",
+		"inLanguage": langCode(ctx),
+		"mainEntity": []interface{}{
+			qa(t(ctx, "faq.what.q"), tf(ctx, "faq.what.a", PublicExchangeCount())),
+			qa(t(ctx, "faq.how.q"), t(ctx, "faq.how.a")),
+			qa(t(ctx, "faq.fees.q"), t(ctx, "faq.fees.a")),
+			qa(t(ctx, "faq.coins.q"), tf(ctx, "faq.coins.a", PublicCoinCount(), PublicExchangeCount())),
+			qa(t(ctx, "faq.safe.q"), t(ctx, "faq.safe.a")),
+		},
+	})
+}
+
+// headCommon is everything every page needs in <head>. No third-party
+// requests: fonts are system fonts, icons are inline SVG.
+templ headCommon() {
+	<meta charset="UTF-8"/>
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+	<meta name="theme-color" content="#0b0d14"/>
+	<link rel="icon" type="image/x-icon" href="/static/icons/favicon/light/favicon.ico" media="(prefers-color-scheme: light)"/>
+	<link rel="icon" type="image/x-icon" href="/static/icons/favicon/dark/favicon.ico" media="(prefers-color-scheme: dark)"/>
+	<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon/light/favicon-32x32.png" media="(prefers-color-scheme: light)"/>
+	<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon/dark/favicon-32x32.png" media="(prefers-color-scheme: dark)"/>
+	<link rel="icon" type="image/png" sizes="16x16" href="/static/icons/favicon/light/favicon-16x16.png" media="(prefers-color-scheme: light)"/>
+	<link rel="icon" type="image/png" sizes="16x16" href="/static/icons/favicon/dark/favicon-16x16.png" media="(prefers-color-scheme: dark)"/>
+	<link rel="icon" href="/favicon.ico" sizes="any"/>
+	<link rel="apple-touch-icon" sizes="180x180" href="/static/icons/favicon/light/apple-touch-icon.png"/>
+	<link href={ assetURL("/static/tailwind.css") } rel="stylesheet"/>
+	<link href={ assetURL("/static/styles.css") } rel="stylesheet"/>
+	@templ.JSONScript("cg-i18n", clientStrings(ctx))
+	<script src="/static/htmx.min.js"></script>
+	<script src={ assetURL("/static/js/cg.js") } defer></script>
+	@SharedNavbarHead()
+}
+
+templ analyticsHead() {
+	<script defer data-domain="cyphergoat.com" src="https://stats.cyphergoat.com/js/script.outbound-links.tagged-events.js"></script>
+	<script>window.plausible = window.plausible || function() { (window.plausible.q = window.plausible.q || []).push(arguments) }</script>
+}
+
+// FontAwesome loads the icon font for the few marketing pages that still use
+// it. The swap flow never loads it, so no third-party request is made there.
+templ FontAwesome() {
+	<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer"/>
+}
+
+templ socialDefaults(title, description, url string) {
+	<meta property="og:title" content={ title }/>
+	<meta property="og:description" content={ description }/>
+	<meta property="og:image" content="https://cyphergoat.com/static/icons/cg-notext-light.png"/>
+	<meta property="og:image:type" content="image/png"/>
+	<meta property="og:image:width" content="1200"/>
+	<meta property="og:image:height" content="630"/>
+	<meta property="og:image:alt" content="CypherGoat - Crypto Exchange Aggregator"/>
+	<meta property="og:url" content={ url }/>
+	<meta property="og:type" content="website"/>
+	<meta property="og:locale" content={ ogLocale(ctx) }/>
+	<meta name="twitter:card" content="summary_large_image"/>
+	<meta name="twitter:title" content={ title }/>
+	<meta name="twitter:description" content={ description }/>
+	<meta name="twitter:image" content="https://cyphergoat.com/static/icons/cg-notext-dark.png"/>
+	<meta name="twitter:image:alt" content="CypherGoat - Crypto Exchange Aggregator"/>
+}
 
 templ SharedNavbarHead() {
 	<script>
+        document.documentElement.classList.add("js-enabled");
         document.addEventListener("DOMContentLoaded", function () {
             const menuToggle = document.getElementById("menu-toggle");
             const navMenu = document.getElementById("nav-menu");
@@ -53,6 +171,7 @@ templ SharedNavbarHead() {
             document.addEventListener("keydown", function (e) {
                 if (e.key === "Escape" && navMenu.classList.contains("nav-active")) {
                     closeMenu();
+                    menuToggle.focus();
                 }
             });
 
@@ -62,9 +181,8 @@ templ SharedNavbarHead() {
                 }
             });
 
-            const menuLinks = navMenu.querySelectorAll("a");
-            menuLinks.forEach(link => {
-                link.addEventListener("click", function() {
+            navMenu.querySelectorAll("a").forEach(function (link) {
+                link.addEventListener("click", function () {
                     if (window.innerWidth < 1024) {
                         closeMenu();
                     }
@@ -82,7 +200,8 @@ templ SharedNavbarHead() {
             padding: 0.5rem 0;
             background: rgba(11, 13, 20, 0.84);
             border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-            backdrop-filter: blur(16px);
+            backdrop-filter: blur(16px) saturate(140%);
+            -webkit-backdrop-filter: blur(16px) saturate(140%);
         }
 
         .site-nav-shell {
@@ -104,47 +223,37 @@ templ SharedNavbarHead() {
         .logo-link {
             display: inline-flex;
             align-items: center;
-            gap: 0.85rem;
+            gap: 0.75rem;
             color: #ffffff;
             text-decoration: none;
+            border-radius: var(--cg-radius);
         }
 
         .logo-badge {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 3.25rem;
-            height: 3.25rem;
-            border-radius: 0.95rem;
+            width: 2.75rem;
+            height: 2.75rem;
+            border-radius: 0.85rem;
             background: rgba(255, 255, 255, 0.045);
             border: 1px solid rgba(255, 255, 255, 0.07);
         }
 
         .logo-img {
-            width: 2.25rem;
-            height: 2.25rem;
-            transition: opacity 0.18s ease, transform 0.18s ease;
-        }
-
-        .logo-copy {
-            display: flex;
-            flex-direction: column;
-            line-height: 1;
+            width: 2rem;
+            height: 2rem;
+            transition: opacity var(--cg-dur-fast) ease, transform var(--cg-dur-fast) ease;
         }
 
         .logo-title {
-            font-size: 1.45rem;
+            font-size: 1.3rem;
             font-weight: 700;
-            letter-spacing: -0.045em;
+            letter-spacing: -0.025em;
         }
 
-        .logo-subtitle {
-            display: none;
-        }
-
-        .logo-link:hover .logo-img {
-            opacity: 0.88;
-            transform: scale(0.97);
+        .logo-link:active .logo-img {
+            transform: scale(0.96);
         }
 
         .nav-right {
@@ -157,80 +266,167 @@ templ SharedNavbarHead() {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 2.7rem;
-            height: 2.7rem;
+            width: 44px;
+            height: 44px;
             border-radius: 0.75rem;
-            border: 1px solid rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.08);
             background: transparent;
-            color: #9aa2b2;
-            transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+            color: var(--cg-text-secondary);
+            transition: background var(--cg-dur-fast) ease, color var(--cg-dur-fast) ease, border-color var(--cg-dur-fast) ease;
         }
 
         .menu-toggle:hover {
             color: #ffffff;
-            background: rgba(255, 255, 255, 0.03);
-            border-color: rgba(255, 255, 255, 0.1);
-        }
-
-        .menu-toggle:focus-visible,
-        .nav-primary-link:focus-visible,
-        .nav-cta:focus-visible {
-            outline: 2px solid rgba(255, 255, 255, 0.18);
-            outline-offset: 2px;
+            background: rgba(255, 255, 255, 0.04);
+            border-color: rgba(255, 255, 255, 0.12);
         }
 
         .nav-menu {
             display: flex;
             align-items: center;
-            gap: 0.55rem;
+            gap: 0.5rem;
         }
 
         .nav-links {
             display: flex;
             align-items: center;
-            gap: 0.1rem;
+            gap: 0.15rem;
         }
 
-        .nav-primary-link {
+        .nav-primary-link,
+        .nav-menu-group > summary {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            min-height: 2.45rem;
-            padding: 0.62rem 0.88rem;
+            gap: 0.3rem;
+            min-height: 2.5rem;
+            padding: 0.55rem 0.85rem;
             border-radius: 0.7rem;
-            color: #98a1b1;
+            color: var(--cg-text-muted);
             text-decoration: none;
-            font-size: 0.88rem;
+            font-size: 0.9rem;
             font-weight: 550;
-            letter-spacing: 0.01em;
-            transition: color 0.18s ease, background 0.18s ease;
+            cursor: pointer;
+            list-style: none;
+            transition: color var(--cg-dur-fast) ease, background var(--cg-dur-fast) ease;
         }
 
-        .nav-primary-link:hover {
+        .nav-menu-group > summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .nav-primary-link:hover,
+        .nav-menu-group > summary:hover,
+        .nav-menu-group[open] > summary {
             color: #ffffff;
-            background: rgba(255, 255, 255, 0.03);
+            background: rgba(255, 255, 255, 0.04);
+        }
+
+        .nav-primary-link[aria-current="page"] {
+            color: #ffffff;
+        }
+
+        .nav-menu-group {
+            position: relative;
+        }
+
+        .nav-menu-group > summary svg {
+            width: 12px;
+            height: 12px;
+            transition: transform var(--cg-dur-fast) ease;
+        }
+
+        .nav-menu-group[open] > summary svg {
+            transform: rotate(180deg);
+        }
+
+        .nav-submenu {
+            position: absolute;
+            top: calc(100% + 0.4rem);
+            left: 0;
+            min-width: 15rem;
+            padding: 0.4rem;
+            border-radius: var(--cg-radius);
+            background: #12161e;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+            transform-origin: top left;
+            animation: navMenuIn var(--cg-dur) var(--cg-ease);
+        }
+
+        @keyframes navMenuIn {
+            from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+            to { opacity: 1; transform: none; }
+        }
+
+        .nav-submenu a {
+            display: block;
+            padding: 0.6rem 0.75rem;
+            border-radius: 0.55rem;
+            color: var(--cg-text-secondary);
+            font-size: 0.9rem;
+            text-decoration: none;
+        }
+
+        .nav-submenu a span {
+            display: block;
+            margin-top: 0.1rem;
+            color: var(--cg-text-faint);
+            font-size: 0.78rem;
+        }
+
+        .nav-submenu a:hover {
+            background: rgba(255, 255, 255, 0.05);
+            color: #ffffff;
+        }
+
+        .nav-lang > summary svg:first-child {
+            width: 15px;
+            height: 15px;
+            transform: none;
+        }
+
+        .nav-lang__code {
+            font-size: 0.8rem;
+            letter-spacing: 0.04em;
+        }
+
+        .nav-lang__menu {
+            left: auto;
+            right: 0;
+            min-width: 10rem;
+        }
+
+        .nav-lang__menu a[aria-current="true"] {
+            color: #ffffff;
+            font-weight: 600;
         }
 
         .nav-cta {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            min-height: 2.45rem;
-            padding: 0.62rem 0.95rem;
+            gap: 0.4rem;
+            min-height: 2.5rem;
+            padding: 0.55rem 0.95rem;
             border-radius: 0.75rem;
             background: transparent;
             color: #dbe1ea;
             text-decoration: none;
-            font-size: 0.86rem;
+            font-size: 0.875rem;
             font-weight: 600;
-            letter-spacing: 0.01em;
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            transition: background 0.18s ease, transform 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: background var(--cg-dur-fast) ease, border-color var(--cg-dur-fast) ease, color var(--cg-dur-fast) ease;
+        }
+
+        .nav-cta svg {
+            width: 15px;
+            height: 15px;
         }
 
         .nav-cta:hover {
-            background: rgba(255, 255, 255, 0.03);
-            border-color: rgba(255, 255, 255, 0.12);
+            background: rgba(255, 255, 255, 0.04);
+            border-color: rgba(255, 255, 255, 0.16);
             color: #ffffff;
         }
 
@@ -241,21 +437,20 @@ templ SharedNavbarHead() {
             }
 
             .logo-badge {
-                width: 2.85rem;
-                height: 2.85rem;
-                border-radius: 0.85rem;
+                width: 2.6rem;
+                height: 2.6rem;
             }
 
             .logo-img {
-                width: 2rem;
-                height: 2rem;
+                width: 1.85rem;
+                height: 1.85rem;
             }
 
             .logo-title {
-                font-size: 1.3rem;
+                font-size: 1.2rem;
             }
 
-            #nav-menu {
+            .js-enabled #nav-menu {
                 position: absolute;
                 top: calc(100% + 0.55rem);
                 left: 0;
@@ -263,53 +458,93 @@ templ SharedNavbarHead() {
                 display: flex !important;
                 flex-direction: column;
                 align-items: stretch;
-                gap: 0.85rem;
-                padding: 0.85rem;
+                gap: 0.75rem;
+                padding: 0.75rem;
                 border-radius: 1rem;
                 background: rgba(14, 17, 25, 0.98);
-                border: 1px solid rgba(255, 255, 255, 0.06);
-                box-shadow: 0 20px 40px rgba(0, 0, 0, 0.28);
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
                 opacity: 0;
-                transform: translateY(-10px);
+                transform: translateY(-8px);
+                transform-origin: top right;
+                visibility: hidden;
                 pointer-events: none;
-                transition: opacity 0.18s ease, transform 0.18s ease;
+                transition: opacity var(--cg-dur) var(--cg-ease), transform var(--cg-dur) var(--cg-ease), visibility var(--cg-dur);
                 z-index: 80;
             }
 
-            #nav-menu.nav-active {
+            .js-enabled #nav-menu.nav-active {
                 opacity: 1;
                 transform: translateY(0);
+                visibility: visible;
                 pointer-events: auto;
             }
 
-            #nav-menu .nav-links {
+            .js-enabled #nav-menu .nav-links {
                 flex-direction: column;
                 align-items: stretch;
-                gap: 0.35rem;
-                padding: 0;
-                background: transparent;
-                border: 0;
+                gap: 0.25rem;
             }
 
-            #nav-menu .nav-primary-link,
-            #nav-menu .nav-cta {
+            .js-enabled #nav-menu .nav-primary-link,
+            .js-enabled #nav-menu .nav-menu-group > summary,
+            .js-enabled #nav-menu .nav-cta {
                 width: 100%;
+                min-height: 48px;
                 justify-content: flex-start;
-                border-radius: 0.95rem;
+                border-radius: 0.8rem;
             }
 
-            #nav-menu .nav-primary-link {
-                min-height: 2.75rem;
-                padding: 0.8rem 0.9rem;
-                background: rgba(255, 255, 255, 0.02);
+            .js-enabled #nav-menu .nav-primary-link,
+            .js-enabled #nav-menu .nav-menu-group > summary {
+                padding: 0.75rem 0.9rem;
+                font-size: 1rem;
             }
 
-            #nav-menu .nav-primary-link:hover {
-                background: rgba(255, 255, 255, 0.04);
+            .js-enabled #nav-menu .nav-menu-group > summary {
+                justify-content: space-between;
             }
 
-            #nav-menu .nav-cta {
+            .js-enabled #nav-menu .nav-submenu {
+                position: static;
+                min-width: 0;
+                margin-top: 0.25rem;
+                padding: 0 0 0 0.75rem;
+                border: 0;
+                background: transparent;
+                box-shadow: none;
+                animation: none;
+            }
+
+            .js-enabled #nav-menu .nav-cta {
                 justify-content: center;
+            }
+        }
+
+        /* Without JavaScript the hamburger can't open, so show the links
+           as a wrapping row under the logo instead. */
+        @media (max-width: 1023px) {
+            html:not(.js-enabled) .menu-toggle {
+                display: none;
+            }
+
+            html:not(.js-enabled) .site-nav-frame {
+                flex-wrap: wrap;
+                row-gap: 0.25rem;
+            }
+
+            html:not(.js-enabled) .nav-right {
+                width: 100%;
+            }
+
+            html:not(.js-enabled) #nav-menu {
+                flex-wrap: wrap;
+                width: 100%;
+                gap: 0.25rem;
+            }
+
+            html:not(.js-enabled) #nav-menu .nav-links {
+                flex-wrap: wrap;
             }
         }
 
@@ -319,277 +554,183 @@ templ SharedNavbarHead() {
             }
         }
     </style>
-	<script>
-        document.documentElement.classList.add("js-enabled");
-        document.body.classList.add("js-enabled");
-    </script>
+}
+
+templ langSwitcher() {
+	if i18n.Enabled {
+		<details class="nav-menu-group nav-lang">
+			<summary aria-label={ t(ctx, "nav.language") }>
+				<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6"></circle><path d="M2 8h12M8 2c1.7 1.8 2.5 3.8 2.5 6S9.7 12.2 8 14c-1.7-1.8-2.5-3.8-2.5-6S6.3 3.8 8 2Z"></path></svg>
+				<span class="nav-lang__code">{ toUpper(langCode(ctx)) }</span>
+				<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+			</summary>
+			<div class="nav-submenu nav-lang__menu">
+				for _, lg := range altLangs() {
+					<a href={ templ.SafeURL(switchURL(ctx, lg)) } lang={ string(lg) } hreflang={ string(lg) } aria-current={ currentAttr(string(lg) == langCode(ctx)) } data-lang={ string(lg) }>{ lg.NativeName() }</a>
+				}
+			</div>
+		</details>
+	}
 }
 
 templ SharedNavbar() {
+	<a href="#main" class="cg-skip-link">{ t(ctx, "nav.skip") }</a>
+	<style>
+        .cg-skip-link {
+            position: absolute;
+            left: 1rem;
+            top: -100px;
+            z-index: 100;
+            padding: 0.6rem 1rem;
+            border-radius: var(--cg-radius);
+            background: var(--cg-cta);
+            color: var(--cg-cta-text);
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .cg-skip-link:focus { top: 0.75rem; }
+    </style>
 	<header class="site-header">
-		<nav class="site-nav-shell">
+		<nav class="site-nav-shell" aria-label={ t(ctx, "nav.primary") }>
 			<div class="site-nav-frame">
-				<a class="logo-link" href="/" aria-label="CypherGoat home">
+				<a class="logo-link" href={ templ.SafeURL(l(ctx, "/")) } aria-label={ t(ctx, "nav.home") }>
 					<span class="logo-badge">
-						<img src="/static/icons/cg-notext.svg" width="30" height="30" class="logo-img" alt="CypherGoat logo"/>
+						<img src="/static/icons/cg-notext.svg" width="30" height="30" class="logo-img" alt=""/>
 					</span>
-					<span class="logo-copy">
-						<span class="logo-title">CypherGoat</span>
-					</span>
+					<span class="logo-title">CypherGoat</span>
 				</a>
 				<div class="nav-right">
-					<button id="menu-toggle" class="menu-toggle" aria-label="Toggle navigation" aria-controls="nav-menu" aria-expanded="false" type="button">
-						<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path>
+					<button id="menu-toggle" class="menu-toggle" aria-label={ t(ctx, "nav.menu") } aria-controls="nav-menu" aria-expanded="false" type="button">
+						<svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7h16M4 12h16M4 17h16"></path>
 						</svg>
 					</button>
 					<div id="nav-menu" class="nav-menu">
 						<div class="nav-links">
-							<a class="nav-primary-link" href="/">Home</a>
-							<a class="nav-primary-link" href="/exchanges">Exchanges</a>
-							<a class="nav-primary-link" href="/affiliate">Affiliate</a>
-							<a class="nav-primary-link" href="/this-week-in-monero" title="This Week In Monero">TWIM</a>
+							<a class="nav-primary-link" href={ templ.SafeURL(l(ctx, "/")) } data-nav="/">{ t(ctx, "nav.swap") }</a>
+							<a class="nav-primary-link" href={ templ.SafeURL(l(ctx, "/exchanges")) } data-nav="/exchange">{ t(ctx, "nav.partners") }</a>
+							<details class="nav-menu-group">
+								<summary>
+									{ t(ctx, "nav.learn") }
+									<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+								</summary>
+								<div class="nav-submenu">
+									<a href={ templ.SafeURL(l(ctx, "/#how-it-works")) }>{ t(ctx, "nav.how") }<span>{ t(ctx, "nav.how.sub") }</span></a>
+									<a href={ templ.SafeURL(l(ctx, "/guides")) }>{ t(ctx, "nav.guides") }<span>{ t(ctx, "nav.guides.sub") }</span></a>
+									<a href={ templ.SafeURL(l(ctx, "/this-week-in-monero")) }>{ t(ctx, "nav.twim") }<span>{ t(ctx, "nav.twim.sub") }</span></a>
+									<a href={ templ.SafeURL(l(ctx, "/blog")) }>{ t(ctx, "nav.blog") }</a>
+									<a href={ templ.SafeURL(l(ctx, "/transparency")) }>{ t(ctx, "nav.transparency") }<span>{ t(ctx, "nav.transparency.sub") }</span></a>
+								</div>
+							</details>
+							<a class="nav-primary-link" href={ templ.SafeURL(l(ctx, "/affiliate")) } data-nav="/affiliate">{ t(ctx, "nav.affiliate") }</a>
+							@langSwitcher()
 						</div>
-						<a class="nav-cta" href="/">Swap</a>
+						<a class="nav-cta" href={ templ.SafeURL(l(ctx, "/track")) } data-nav="/track">
+							<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="m10.5 10.5 3 3" stroke-linecap="round"></path></svg>
+							{ t(ctx, "nav.track") }
+						</a>
 					</div>
 				</div>
 			</div>
 		</nav>
 	</header>
+	<div id="cg-live" class="cg-visually-hidden" aria-live="polite"></div>
 }
 
 templ Header() {
 	<!DOCTYPE html>
-	<html lang="en">
+	<html lang={ langCode(ctx) }>
 		<head>
-			<meta charset="UTF-8"/>
-			<link rel="icon" type="image/x-icon" href="/static/icons/favicon/light/favicon.ico" media="(prefers-color-scheme: light)"/>
-			<link rel="icon" type="image/x-icon" href="/static/icons/favicon/dark/favicon.ico" media="(prefers-color-scheme: dark)"/>
-			<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon/light/favicon-32x32.png" media="(prefers-color-scheme: light)"/>
-			<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon/dark/favicon-32x32.png" media="(prefers-color-scheme: dark)"/>
-			<link rel="icon" type="image/png" sizes="16x16" href="/static/icons/favicon/light/favicon-16x16.png" media="(prefers-color-scheme: light)"/>
-			<link rel="icon" type="image/png" sizes="16x16" href="/static/icons/favicon/dark/favicon-16x16.png" media="(prefers-color-scheme: dark)"/>
-			<link rel="icon" href="/favicon.ico" sizes="any"/>
-			<link rel="apple-touch-icon" sizes="180x180" href="/static/icons/favicon/light/apple-touch-icon.png"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-			<link href="/static/tailwind.css?v=2026111202" rel="stylesheet"/>
-			<link href="/static/styles.css?v=2026111202" rel="stylesheet"/>
-			<script src="/static/htmx.min.js"></script>
-			<meta property="og:title" content="CypherGoat - Swap Crypto at the Best Rate on the Market"/>
-			<meta property="og:description" content="Compare live rates from 20+ exchange providers and swap crypto in minutes. Non-custodial, no account needed, fully open source."/>
-			<meta property="og:image" content="https://cyphergoat.com/static/icons/cg-notext-light.png"/>
-			<meta property="og:image:type" content="image/png"/>
-			<meta property="og:image:width" content="1200"/>
-			<meta property="og:image:height" content="630"/>
-			<meta property="og:image:alt" content="CypherGoat - Crypto Exchange Aggregator"/>
-			<meta property="og:url" content="https://cyphergoat.com"/>
-			<meta property="og:type" content="website"/>
-			<meta name="twitter:card" content="summary_large_image"/>
-			<meta name="twitter:title" content="CypherGoat - Swap Crypto at the Best Rate on the Market"/>
-			<meta name="twitter:description" content="Compare live rates from 20+ exchange providers and swap crypto in minutes. Non-custodial, no account needed, fully open source."/>
-			<meta name="twitter:image" content="https://cyphergoat.com/static/icons/cg-notext-dark.png"/>
-			<meta name="twitter:image:alt" content="CypherGoat - Crypto Exchange Aggregator"/>
-			<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer"/>
+			@headCommon()
+			@socialDefaults(t(ctx, "meta.home.title"), defaultSocialDescription(ctx), absURL(ctx, "/"))
 			<meta name="author" content="CypherGoat"/>
-			<meta name="description" content="Swap crypto at the best rate on the market. Compare 20+ exchange providers in real time. Non-custodial, no account needed, open source. 60+ coins supported."/>
-			<title>CypherGoat - Swap Crypto at the Best Rate on the Market</title>
-			<script type="application/ld+json">
-        {
-            "@context": "https://schema.org",
-            "@type": "FinancialService",
-            "name": "CypherGoat",
-            "url": "https://cyphergoat.com",
-            "description": "Swap crypto at the best rate on the market. Compare 20+ exchange providers in real time. Non-custodial, no account needed, open source.",
-            "sameAs": [
-                "https://x.com/cyphergoatcom",
-                "https://github.com/cyphergoat",
-                "https://medium.com/@cyphergoat"
-            ]
-        }
-        </script>
-			<script defer data-domain="cyphergoat.com" src="https://stats.cyphergoat.com/js/script.outbound-links.tagged-events.js"></script>
-			<script>window.plausible = window.plausible || function() { (window.plausible.q = window.plausible.q || []).push(arguments) }</script>
-			@SharedNavbarHead()
+			<meta name="description" content={ defaultSiteDescription(ctx) }/>
+			<title>{ t(ctx, "meta.home.title") }</title>
+			@templ.Raw(organizationJSONLD(ctx))
+			@analyticsHead()
 		</head>
 		<body class="bg-[#0b0d14] text-gray-100 antialiased">
 			@SharedNavbar()
-			{ children... }
+			<main id="main">
+				{ children... }
+			</main>
+		</body>
+	</html>
+}
+
+// PageHeader is Header with a custom <title>, for flow pages that should say
+// where the user is (e.g. "Enter your address").
+templ PageHeader(title string) {
+	<!DOCTYPE html>
+	<html lang={ langCode(ctx) }>
+		<head>
+			@headCommon()
+			<meta name="robots" content="noindex"/>
+			<meta name="author" content="CypherGoat"/>
+			<meta name="description" content={ defaultSiteDescription(ctx) }/>
+			<title>{ title } · CypherGoat</title>
+			@analyticsHead()
+		</head>
+		<body class="bg-[#0b0d14] text-gray-100 antialiased">
+			@SharedNavbar()
+			<main id="main">
+				{ children... }
+			</main>
 		</body>
 	</html>
 }
 
 templ HeaderCustomTitle(title, canonical, description string) {
 	<!DOCTYPE html>
-	<html lang="en">
+	<html lang={ langCode(ctx) }>
 		<head>
-			<meta charset="UTF-8"/>
-			<link rel="icon" type="image/x-icon" href="/static/icons/favicon/light/favicon.ico" media="(prefers-color-scheme: light)"/>
-			<link rel="icon" type="image/x-icon" href="/static/icons/favicon/dark/favicon.ico" media="(prefers-color-scheme: dark)"/>
-			<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon/light/favicon-32x32.png" media="(prefers-color-scheme: light)"/>
-			<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon/dark/favicon-32x32.png" media="(prefers-color-scheme: dark)"/>
-			<link rel="icon" type="image/png" sizes="16x16" href="/static/icons/favicon/light/favicon-16x16.png" media="(prefers-color-scheme: light)"/>
-			<link rel="icon" type="image/png" sizes="16x16" href="/static/icons/favicon/dark/favicon-16x16.png" media="(prefers-color-scheme: dark)"/>
-			<link rel="icon" href="/favicon.ico" sizes="any"/>
-			<link rel="apple-touch-icon" sizes="180x180" href="/static/icons/favicon/light/apple-touch-icon.png"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-			<link href="/static/tailwind.css?v=2026111202" rel="stylesheet"/>
-			<link href="/static/styles.css?v=2026111202" rel="stylesheet"/>
-			<script src="/static/htmx.min.js"></script>
+			@headCommon()
 			if canonical != "" {
 				<link rel="canonical" href={ canonical }/>
-			}
-			<meta property="og:title" content={ fmt.Sprintf("CypherGoat - %s", title) }/>
-			<meta property="og:description" content={ description }/>
-			<meta property="og:image" content="https://cyphergoat.com/static/icons/cg-notext-light.png"/>
-			<meta property="og:image:type" content="image/png"/>
-			<meta property="og:image:width" content="1200"/>
-			<meta property="og:image:height" content="630"/>
-			<meta property="og:image:alt" content="CypherGoat - Crypto Exchange Aggregator"/>
-			if canonical != "" {
-				<meta property="og:url" content={ canonical }/>
+				@socialDefaults(fmt.Sprintf("CypherGoat - %s", title), description, canonical)
 			} else {
-				<meta property="og:url" content="https://cyphergoat.com"/>
+				@socialDefaults(fmt.Sprintf("CypherGoat - %s", title), description, "https://cyphergoat.com")
 			}
-			<meta property="og:type" content="website"/>
-			<meta name="twitter:card" content="summary_large_image"/>
-			<meta name="twitter:title" content={ fmt.Sprintf("CypherGoat - %s", title) }/>
-			<meta name="twitter:description" content={ description }/>
-			<meta name="twitter:image" content="https://cyphergoat.com/static/icons/cg-notext-dark.png"/>
-			<meta name="twitter:image:alt" content="CypherGoat - Crypto Exchange Aggregator"/>
-			<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer"/>
 			<meta name="author" content="CypherGoat"/>
 			<meta name="description" content={ description }/>
 			<title>CypherGoat - { title }</title>
-			<script type="application/ld+json">
-        {
-            "@context": "https://schema.org",
-            "@type": "FinancialService",
-            "name": "CypherGoat",
-            "url": "https://cyphergoat.com",
-            "description": "Swap your crypto at the best rate on the market. Non-custodial, no account needed, free and open source. 100+ coins supported.",
-            "sameAs": [
-                "https://x.com/cyphergoatcom",
-                "https://github.com/cyphergoat",
-                "https://medium.com/@cyphergoat"
-            ]
-        }
-        </script>
-			<script defer data-domain="cyphergoat.com" src="https://stats.cyphergoat.com/js/script.outbound-links.tagged-events.js"></script>
-			<script>window.plausible = window.plausible || function() { (window.plausible.q = window.plausible.q || []).push(arguments) }</script>
-			@SharedNavbarHead()
+			@templ.Raw(organizationJSONLD(ctx))
+			@analyticsHead()
 		</head>
 		<body class="bg-[#0b0d14] text-gray-100 antialiased">
 			@SharedNavbar()
-			{ children... }
+			<main id="main">
+				{ children... }
+			</main>
 		</body>
 	</html>
 }
 
 templ IndexHeader() {
 	<!DOCTYPE html>
-	<html lang="en">
+	<html lang={ langCode(ctx) }>
 		<head>
-			<meta charset="UTF-8"/>
-			<link rel="icon" type="image/x-icon" href="/static/icons/favicon/light/favicon.ico" media="(prefers-color-scheme: light)"/>
-			<link rel="icon" type="image/x-icon" href="/static/icons/favicon/dark/favicon.ico" media="(prefers-color-scheme: dark)"/>
-			<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon/light/favicon-32x32.png" media="(prefers-color-scheme: light)"/>
-			<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon/dark/favicon-32x32.png" media="(prefers-color-scheme: dark)"/>
-			<link rel="icon" type="image/png" sizes="16x16" href="/static/icons/favicon/light/favicon-16x16.png" media="(prefers-color-scheme: light)"/>
-			<link rel="icon" type="image/png" sizes="16x16" href="/static/icons/favicon/dark/favicon-16x16.png" media="(prefers-color-scheme: dark)"/>
-			<link rel="icon" href="/favicon.ico" sizes="any"/>
-			<link rel="apple-touch-icon" sizes="180x180" href="/static/icons/favicon/light/apple-touch-icon.png"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-			<link href="/static/tailwind.css?v=2026111202" rel="stylesheet"/>
-			<link href="/static/styles.css?v=2026111202" rel="stylesheet"/>
-			<script src="/static/htmx.min.js"></script>
-			<link rel="canonical" href="https://cyphergoat.com"/>
-			<meta property="og:title" content="CypherGoat - Swap Crypto at the Best Rate on the Market"/>
-			<meta property="og:description" content="Compare live rates from 20+ exchange providers and swap crypto in minutes. Non-custodial, no account needed, fully open source."/>
-			<meta property="og:image" content="https://cyphergoat.com/static/icons/cg-notext-light.png"/>
-			<meta property="og:image:type" content="image/png"/>
-			<meta property="og:image:width" content="1200"/>
-			<meta property="og:image:height" content="630"/>
-			<meta property="og:image:alt" content="CypherGoat - Crypto Exchange Aggregator"/>
-			<meta property="og:url" content="https://cyphergoat.com"/>
-			<meta property="og:type" content="website"/>
-			<meta name="twitter:card" content="summary_large_image"/>
-			<meta name="twitter:title" content="CypherGoat - Swap Crypto at the Best Rate on the Market"/>
-			<meta name="twitter:description" content="Compare live rates from 20+ exchange providers and swap crypto in minutes. Non-custodial, no account needed, fully open source."/>
-			<meta name="twitter:image" content="https://cyphergoat.com/static/icons/cg-notext-dark.png"/>
-			<meta name="twitter:image:alt" content="CypherGoat - Crypto Exchange Aggregator"/>
-			<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer"/>
+			@headCommon()
+			<link rel="canonical" href={ absURL(ctx, "/") }/>
+			for _, lg := range altLangs() {
+				<link rel="alternate" hreflang={ string(lg) } href={ hreflangURL(lg, "/") }/>
+			}
+			if i18n.Enabled {
+				<link rel="alternate" hreflang="x-default" href={ hreflangURL("en", "/") }/>
+			}
+			@socialDefaults(t(ctx, "meta.home.title"), defaultSocialDescription(ctx), absURL(ctx, "/"))
 			<meta name="author" content="CypherGoat"/>
-			<meta name="description" content="Swap crypto at the best rate on the market. Compare 20+ exchange providers in real time. Non-custodial, no account needed, open source. 60+ coins supported."/>
-			<title>CypherGoat - Swap Crypto at the Best Rate on the Market</title>
-			<script type="application/ld+json">
-        {
-            "@context": "https://schema.org",
-            "@type": "FinancialService",
-            "name": "CypherGoat",
-            "url": "https://cyphergoat.com",
-            "description": "Swap crypto at the best rate on the market. Compare 20+ exchange providers in real time. Non-custodial, no account needed, open source.",
-            "sameAs": [
-                "https://x.com/cyphergoatcom",
-                "https://github.com/cyphergoat",
-                "https://medium.com/@cyphergoat"
-            ]
-        }
-        </script>
-			<script defer data-domain="cyphergoat.com" src="https://stats.cyphergoat.com/js/script.outbound-links.tagged-events.js"></script>
-			<script>window.plausible = window.plausible || function() { (window.plausible.q = window.plausible.q || []).push(arguments) }</script>
-			@SharedNavbarHead()
+			<meta name="description" content={ defaultSiteDescription(ctx) }/>
+			<title>{ t(ctx, "meta.home.title") }</title>
+			@templ.Raw(organizationJSONLD(ctx))
+			@analyticsHead()
 		</head>
 		<body class="bg-[#0b0d14] text-gray-100 antialiased">
 			@SharedNavbar()
-			{ children... }
-			<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "What is CypherGoat?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "CypherGoat is a platform that provides the best rates for crypto swaps. We find the best rate from our partnered exchanges."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "How do I use CypherGoat?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Simply enter the amount and select the coins you want to swap. CypherGoat will automatically find the best rate for you and allows you to perform the swap securely."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Are there any fees for using CypherGoat?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Cyphergoat has no access to your funds. All swaps are handled by the exchange of your choice. We do not charge any extra fee above the standard fee of the exchanges and network transaction fees."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "What cryptocurrencies are supported?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "We currently support 100+ coins and 20+ exchanges, covering all major cryptocurrencies and many altcoins."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Is CypherGoat safe to use?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. CypherGoat does not get access to your funds at any stage of the swap. We are simply an aggregator interface. We are also the only exchange aggregator that is fully open source, which means that anyone can audit our code at any time."
-      }
-    }
-  ]
-}
-</script>
+			<main id="main">
+				{ children... }
+			</main>
+			@templ.Raw(faqJSONLD(ctx))
 		</body>
 	</html>
 }
@@ -630,22 +771,9 @@ func generateBlogPostJsonLD(post *BlogPostData) string {
 
 templ BlogHeader(post *BlogPostData) {
 	<!DOCTYPE html>
-	<html lang="en">
+	<html lang={ langCode(ctx) }>
 		<head>
-			<meta charset="UTF-8"/>
-			<link rel="icon" type="image/x-icon" href="/static/icons/favicon/light/favicon.ico" media="(prefers-color-scheme: light)"/>
-			<link rel="icon" type="image/x-icon" href="/static/icons/favicon/dark/favicon.ico" media="(prefers-color-scheme: dark)"/>
-			<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon/light/favicon-32x32.png" media="(prefers-color-scheme: light)"/>
-			<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon/dark/favicon-32x32.png" media="(prefers-color-scheme: dark)"/>
-			<link rel="icon" type="image/png" sizes="16x16" href="/static/icons/favicon/light/favicon-16x16.png" media="(prefers-color-scheme: light)"/>
-			<link rel="icon" type="image/png" sizes="16x16" href="/static/icons/favicon/dark/favicon-16x16.png" media="(prefers-color-scheme: dark)"/>
-			<link rel="icon" href="/favicon.ico" sizes="any"/>
-			<link rel="apple-touch-icon" sizes="180x180" href="/static/icons/favicon/light/apple-touch-icon.png"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-			<link href="/static/tailwind.css?v=2026111202" rel="stylesheet"/>
-			<link href="/static/styles.css?v=2026111202" rel="stylesheet"/>
-			<script src="/static/htmx.min.js"></script>
-			<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer"/>
+			@headCommon()
 			<title>{ post.Title } | CypherGoat</title>
 			<meta name="title" content={ post.Title + " | CypherGoat" }/>
 			<meta name="description" content={ post.Description }/>
@@ -692,28 +820,22 @@ templ BlogHeader(post *BlogPostData) {
 				<meta property="article:tag" content={ tag }/>
 			}
 			@templ.Raw(generateBlogPostJsonLD(post))
-			<script defer data-domain="cyphergoat.com" src="https://stats.cyphergoat.com/js/script.outbound-links.tagged-events.js"></script>
-			<script>window.plausible = window.plausible || function() { (window.plausible.q = window.plausible.q || []).push(arguments) }</script>
-			@SharedNavbarHead()
+			@analyticsHead()
 		</head>
 		<body class="bg-[#0b0d14] text-gray-100 antialiased">
 			@SharedNavbar()
-			{ children... }
+			<main id="main">
+				{ children... }
+			</main>
 		</body>
 	</html>
 }
 
 templ GuidesIndexHeader() {
 	<!DOCTYPE html>
-	<html lang="en">
+	<html lang={ langCode(ctx) }>
 		<head>
-			<meta charset="UTF-8"/>
-			<link rel="icon" type="image/x-icon" href="/static/icons/favicon/light/favicon.ico" media="(prefers-color-scheme: light)"/>
-			<link rel="icon" type="image/x-icon" href="/static/icons/favicon/dark/favicon.ico" media="(prefers-color-scheme: dark)"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-			<link href="/static/tailwind.css?v=2026111202" rel="stylesheet"/>
-			<link href="/static/styles.css?v=2026111202" rel="stylesheet"/>
-			<script src="/static/htmx.min.js"></script>
+			@headCommon()
 			<title>CypherGoat Guides - Privacy, Monero &amp; Crypto Security</title>
 			<meta name="title" content="CypherGoat Guides - Privacy, Monero &amp; Crypto Security"/>
 			<meta name="description" content="In-depth guides on crypto privacy, Monero, and security. Learn how to swap privately, use Monero effectively, and protect your financial sovereignty."/>
@@ -733,27 +855,21 @@ templ GuidesIndexHeader() {
 			<meta name="twitter:description" content="In-depth guides on privacy, security, and using Monero and related tools effectively."/>
 			<meta name="twitter:image" content="https://cyphergoat.com/static/icons/cg-notext-dark.png"/>
 			<meta name="twitter:image:alt" content="CypherGoat Guides"/>
-			<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer"/>
-			@SharedNavbarHead()
 		</head>
 		<body class="bg-[#0b0d14] text-gray-100 antialiased">
 			@SharedNavbar()
-			{ children... }
+			<main id="main">
+				{ children... }
+			</main>
 		</body>
 	</html>
 }
 
 templ GuidesPostHeader(post *BlogPostData) {
 	<!DOCTYPE html>
-	<html lang="en">
+	<html lang={ langCode(ctx) }>
 		<head>
-			<meta charset="UTF-8"/>
-			<link rel="icon" type="image/x-icon" href="/static/icons/favicon/light/favicon.ico" media="(prefers-color-scheme: light)"/>
-			<link rel="icon" type="image/x-icon" href="/static/icons/favicon/dark/favicon.ico" media="(prefers-color-scheme: dark)"/>
-			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-			<link href="/static/tailwind.css?v=2026111202" rel="stylesheet"/>
-			<link href="/static/styles.css?v=2026111202" rel="stylesheet"/>
-			<script src="/static/htmx.min.js"></script>
+			@headCommon()
 			<title>{ post.Title } | CypherGoat Guides</title>
 			<meta name="title" content={ post.Title + " | CypherGoat Guides" }/>
 			<meta name="description" content={ post.Description }/>
@@ -788,12 +904,12 @@ templ GuidesPostHeader(post *BlogPostData) {
 				<meta property="article:tag" content={ tag }/>
 			}
 			@templ.Raw(generateGuidesPostJsonLD(post))
-			<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer"/>
-			@SharedNavbarHead()
 		</head>
 		<body class="bg-[#0b0d14] text-gray-100 antialiased">
 			@SharedNavbar()
-			{ children... }
+			<main id="main">
+				{ children... }
+			</main>
 		</body>
 	</html>
 }

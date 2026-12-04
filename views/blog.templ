@@ -31,7 +31,7 @@ func formatDate(dateStr string) string {
 
 templ Blog(posts []*BlogPostData) {
     @HeaderCustomTitle("Blog", "https://cyphergoat.com/blog", "Stay updated with the CypherGoat blog. News, analysis, and guides on cryptocurrency swaps, routing, and the exchange landscape.") {
-        <main class="min-h-screen bg-[#0b0d14] text-white pb-20">
+        <div class="min-h-screen bg-[#0b0d14] text-white pb-20">
             <div class="container max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
                 <div class="text-center mb-12 sm:mb-16">
                     <h1 class="cg-display">
@@ -111,7 +111,7 @@ templ Blog(posts []*BlogPostData) {
                     }
                 </div>
             </div>
-        </main>
+        </div>
             @Footer(){}
 
     }
@@ -125,7 +125,7 @@ templ BlogPost(post *BlogPostData) {
             <div id="progressBar" class="progress-bar"></div>
         </div>
         
-        <main class="min-h-screen bg-[#0b0d14] text-white pb-20">
+        <div class="min-h-screen bg-[#0b0d14] text-white pb-20">
             <div class="container max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
                 <nav class="mb-6 sm:mb-8">
                     <a href="/blog" class="inline-flex items-center gap-2 text-[#ece6d8] hover:text-[#faf7ef] transition-colors font-medium py-2 px-2 -mx-2 rounded-md touch-manipulation">
@@ -209,7 +209,7 @@ templ BlogPost(post *BlogPostData) {
                 </div>
                 </div>
             
-        </main>
+        </div>
         
         <script>
             window.addEventListener('scroll', () => {
@@ -462,7 +462,7 @@ templ BlogPost(post *BlogPostData) {
                 padding: 0.125rem 0.375rem;
                 font-size: 0.8rem;
                 color: #e9e2d1;
-                font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+                font-family: var(--cg-mono);
                 border: 1px solid rgba(255, 255, 255, 0.12);
             }
             

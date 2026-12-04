@@ -60,7 +60,7 @@ templ Transparency(stats TransparencyStats) {
 	<style>
 	body {
 		background-color: #0b0d14;
-		font-family: 'Inter', 'Segoe UI', 'Arial', sans-serif;
+		font-family: var(--cg-font);
 		min-height: 100vh;
 	}
 
@@ -351,7 +351,7 @@ templ Transparency(stats TransparencyStats) {
 	}
 
 	.tp-commit-sha {
-		font-family: 'Courier New', Courier, monospace;
+		font-family: var(--cg-mono);
 		font-size: 0.72rem;
 		color: #4ade80;
 		flex-shrink: 0;
@@ -637,7 +637,7 @@ templ Transparency(stats TransparencyStats) {
 	}
 
 	.tp-addr-val {
-		font-family: 'Courier New', Courier, monospace;
+		font-family: var(--cg-mono);
 		font-size: 0.76rem;
 		color: #94a3b8;
 		word-break: break-all;
@@ -954,12 +954,24 @@ func totalDepositsUSD() float64 {
 	return total
 }
 
+// formatUSD prints a whole-dollar amount with thousands separators.
 func formatUSD(v float64) string {
-	n := int(v)
-	if n >= 1000 {
-		return fmt.Sprintf("%d,%03d", n/1000, n%1000)
+	s := fmt.Sprintf("%d", int64(v))
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
 	}
-	return fmt.Sprintf("%d", n)
+	return s
+}
+
+// formatUSDShort rounds down for headline claims: $100,715 → "$100K".
+func formatUSDShort(v float64) string {
+	switch {
+	case v >= 1_000_000:
+		return fmt.Sprintf("$%.1fM", float64(int64(v/100_000))/10)
+	case v >= 1_000:
+		return fmt.Sprintf("$%dK", int64(v/1_000))
+	}
+	return "$" + formatUSD(v)
 }
 
 func depositUSDString(ex Exchange) string {

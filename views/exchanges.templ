@@ -80,12 +80,12 @@ func shuffleExchanges(exchanges []Exchange) []Exchange {
 }
 
 templ Exchanges(){
-    @HeaderCustomTitle("Exchange Partners", "https://cyphergoat.com/exchanges", "Compare all exchange partners on CypherGoat. View stated verification requirements, ratings, and reviews for 20+ providers."){}
+    @HeaderCustomTitle("Exchange Partners", "https://cyphergoat.com/exchanges", "Compare all exchange partners on CypherGoat. View stated verification requirements, ratings, and reviews for " + PublicExchangeCount() + " providers."){}
     
     <style>
         body {
             background-color: #0b0d14;
-            font-family: 'Inter', 'Segoe UI', 'Arial', sans-serif;
+            font-family: var(--cg-font);
             min-height: 100vh;
             display: flex;
             flex-direction: column;
@@ -971,7 +971,7 @@ templ ExchangeDetail(exchange Exchange) {
         <style>
         body {
             background-color: #0b0d14;
-            font-family: 'Inter', 'Segoe UI', 'Arial', sans-serif;
+            font-family: var(--cg-font);
             min-height: 100vh;
             display: flex;
             flex-direction: column;

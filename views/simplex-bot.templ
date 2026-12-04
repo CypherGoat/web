@@ -16,12 +16,13 @@
 package views
 
 templ SimplexBot() {
-	@HeaderCustomTitle("CypherGoat SimpleX Bot", "https://cyphergoat.com/simplex-bot", "Swap crypto via SimpleX Chat. Compare rates across 23+ exchange providers, execute swaps, and track transactions without an account.") {
+	@HeaderCustomTitle("CypherGoat SimpleX Bot", "https://cyphergoat.com/simplex-bot", "Swap crypto via SimpleX Chat. Compare rates across " + PublicExchangeCount() + " exchange providers, execute swaps, and track transactions without an account.") {
+		@FontAwesome()
 	}
 	<style>
 	body {
 		background-color: #0b0d14;
-		font-family: 'Inter', 'Segoe UI', 'Arial', sans-serif;
+		font-family: var(--cg-font);
 		min-height: 100vh;
 	}
 
@@ -201,7 +202,7 @@ templ SimplexBot() {
 	}
 
 	.sx-cmd-table td:first-child {
-		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-family: var(--cg-mono);
 		color: #e9e2d1;
 		white-space: nowrap;
 	}
@@ -220,7 +221,7 @@ templ SimplexBot() {
 		border: 1px solid rgba(255, 255, 255, 0.06);
 		border-radius: 14px;
 		padding: 1.25rem 1.5rem;
-		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+		font-family: var(--cg-mono);
 		font-size: 0.875rem;
 		color: #e9e2d1;
 		line-height: 1.9;
@@ -283,7 +284,7 @@ templ SimplexBot() {
 			</div>
 			<h1 class="sx-title">SimpleX Bot</h1>
 			<p class="sx-lead">
-				Swap crypto privately via SimpleX Chat. Compare live rates across 23+ exchanges,
+				Swap crypto privately via SimpleX Chat. Compare live rates across { PublicExchangeCount() } exchanges,
 				execute swaps, and track transactions without an account.
 			</p>
 			<div class="sx-cta-group">
@@ -309,7 +310,7 @@ templ SimplexBot() {
 			<div class="sx-feature-card">
 				<div class="sx-feature-icon">📊</div>
 				<h3>Live Rate Comparison</h3>
-				<p>Compare swap rates across 23+ exchanges in real time and pick the best deal before committing.</p>
+				<p>Compare swap rates across { PublicExchangeCount() } exchanges in real time and pick the best deal before committing.</p>
 			</div>
 			<div class="sx-feature-card">
 				<div class="sx-feature-icon">⚡</div>

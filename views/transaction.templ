@@ -20,820 +20,384 @@ import (
 	"strings"
 )
 
-script toggleQRCodeHandler(msg string) {
-  toggleQRCode(msg);
+func txPageTitle(t api.Transaction) string {
+	if txAwaitingDeposit(t) {
+		return "Send " + FormatFloat(t.SendAmount) + " " + strings.ToUpper(t.Coin1)
+	}
+	return statusHeadline(t)
+}
+
+// txAwaitingDeposit: show the deposit instructions. Never for an expired or
+// failed order, so nobody sends funds to a closed address.
+func txAwaitingDeposit(t api.Transaction) bool {
+	st := TxStatus(t)
+	return st == StatusAwaitingDeposit || st == StatusUntracked
+}
+
+// txFinal: nothing will change any more (or we can't see changes), so the
+// page stops polling.
+func txFinal(t api.Transaction) bool {
+	st := TxStatus(t)
+	return st.IsTerminal() || st == StatusUntracked
+}
+
+func txReceiveAmount(t api.Transaction) float64 {
+	if t.ReceiveAmount > 0 {
+		return t.ReceiveAmount
+	}
+	return t.EstimateAmount
+}
+
+func txHasTrackLink(t api.Transaction) bool {
+	p := strings.ToLower(t.Provider)
+	return t.Track != "" && p != "thorchain" && p != "bitania"
+}
+
+func txCreated(t api.Transaction) string {
+	if t.CreatedAt.IsZero() {
+		return ""
+	}
+	return t.CreatedAt.UTC().Format("2 Jan 2006, 15:04 UTC")
 }
 
 templ TransactionPage(transaction api.Transaction, cgPay bool, largeTradeInviteCode string, largeTradeEligible bool) {
-	<!-- TrustBox script -->
-	<script type="text/javascript" src="//widget.trustpilot.com/bootstrap/v5/tp.widget.bootstrap.min.js" async></script>
-	<!-- End TrustBox script -->
-	@Header() {
+	@PageHeader(txPageTitle(transaction)) {
+		@flowAssets()
 		<style>
-    body {
-        background-color: #0b0d14;
-        color: #e0e0e0;
-        font-family: 'Inter', 'Segoe UI', 'Arial', sans-serif;
-        min-height: 100vh;
-    }
+			.pro-invite-toggle {
+				position: absolute;
+				opacity: 0;
+				pointer-events: none;
+			}
 
-    .transaction-card {
-        background:
-            linear-gradient(180deg, rgba(255, 255, 255, 0.018), rgba(255, 255, 255, 0.008)),
-            #11151c;
-        border-radius: 22px;
-        padding: 2rem;
-        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
-        transition: box-shadow 0.3s ease, transform 0.3s ease;
-        border: 1px solid rgba(255, 255, 255, 0.06);
-        max-width: 500px;
-        width: 100%;
-    }
+			.pro-invite-overlay {
+				position: fixed;
+				inset: 0;
+				z-index: 1000;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				padding: 1rem;
+				background: rgba(5, 7, 12, 0.7);
+				backdrop-filter: blur(4px);
+				-webkit-backdrop-filter: blur(4px);
+			}
 
-    .transaction-card:hover {
-        box-shadow: 0 34px 86px rgba(0, 0, 0, 0.38);
-    }
+			.pro-invite-toggle:checked ~ .pro-invite-overlay {
+				display: none;
+			}
 
-    .transaction-header {
-        font-size: 1.8rem;
-        font-weight: 700;
-        text-align: center;
-        margin-bottom: 1.5rem;
-        color: #ffffff;
-    }
+			.pro-invite-modal {
+				position: relative;
+				width: 100%;
+				max-width: 440px;
+				padding: 1.5rem;
+				border-radius: var(--cg-radius-xl);
+			}
 
-    .transaction-section {
-        margin-bottom: 1.5rem;
-    }
+			.pro-invite-modal h2 {
+				margin: 0 2rem 0.5rem 0;
+				color: #ffffff;
+				font-size: var(--cg-text-lg);
+				font-weight: 600;
+			}
 
-    .section-label {
-        color: #a0a0a0;
-        font-size: 1rem;
-        font-weight: 500;
-        margin-bottom: 0.3rem;
-    }
+			.pro-invite-modal p {
+				margin: 0 0 0.75rem;
+				color: var(--cg-text-muted);
+				font-size: var(--cg-text-sm);
+				line-height: 1.5;
+			}
 
-    .section-value {
-        color: #ffffff;
-        font-size: 1.1rem;
-        font-weight: 600;
-        word-break: break-all;
-    }
+			.pro-invite-close {
+				position: absolute;
+				top: 0.75rem;
+				right: 0.75rem;
+				width: 40px;
+				min-height: 40px;
+				padding: 0;
+				border-radius: 50%;
+			}
 
-    .code-block {
-        background: rgba(0, 0, 0, 0.15);
-        border-radius: 8px;
-        padding: 0.8rem;
-        font-family: 'Courier New', monospace;
-        color: #e0e0e0;
-        border: 1px solid #1e2235;
-        word-break: break-all;
-        overflow-wrap: break-word;
-    }
-
-    .qr-toggle-btn {
-        color: #ece6d8;
-        font-weight: 600;
-        background: rgba(255, 255, 255, 0.04);
-        border-radius: 8px;
-        padding: 0.5rem 1rem;
-        transition: all 0.3s ease;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .qr-toggle-btn svg {
-        margin-right: 0.5rem;
-        vertical-align: middle;
-    }
-
-    .qr-toggle-btn:hover {
-        background: rgba(255, 255, 255, 0.07);
-    }
-
-    .divider {
-        height: 1px;
-        background: linear-gradient(to right, rgba(255,255,255,0.05), rgba(255,255,255,0.1), rgba(255,255,255,0.05));
-        margin: 1.5rem 0;
-    }
-
-    .success-container {
-        background: rgba(255, 255, 255, 0.03);
-        border-radius: 12px;
-        padding: 1.5rem;
-        text-align: center;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-    }
-
-    .success-icon {
-        background: rgba(255, 255, 255, 0.06);
-        border-radius: 50%;
-        width: 50px;
-        height: 50px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin: 0 auto 1rem;
-    }
-
-    .refresh-btn {
-        background: #f3eee2;
-        color: #0b0d14;
-        padding: 0.85rem 1.5rem;
-        border: none;
-        border-radius: 12px;
-        font-size: 1rem;
-        font-weight: 600;
-        letter-spacing: 0.01em;
-        cursor: pointer;
-        width: 100%;
-        transition: all 0.3s ease;
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
-        position: relative;
-        overflow: hidden;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-    }
-    
-    .refresh-btn::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: -100%;
-        width: 100%;
-        height: 100%;
-        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-        transition: left 0.7s ease;
-    }
-    
-    .refresh-btn:hover {
-        background: #faf7ef;
-        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.24);
-    }
-    
-    .refresh-btn:hover::before {
-        left: 100%;
-    }
-    
-    .required-tag {
-        background-color: rgba(220, 38, 38, 0.2);
-        color: #ef4444;
-        font-size: 0.7rem;
-        padding: 0.2rem 0.5rem;
-        border-radius: 4px;
-        font-weight: 600;
-        margin-left: 0.5rem;
-        vertical-align: middle;
-        letter-spacing: 0.02em;
-        text-transform: uppercase;
-        border: 1px solid rgba(220, 38, 38, 0.3);
-    }
-
-    .external-link {
-        color: #e9e2d1;
-        text-decoration: none;
-        font-weight: 600;
-        transition: all 0.3s ease;
-    }
-
-    .external-link:hover {
-        color: #faf7ef;
-        text-decoration: underline;
-    }
-    
-    .review-section {
-        margin-top: 1.5rem;
-    }
-    
-    .review-section-title {
-        color: #e0e0e0;
-        font-size: 1.2rem;
-        font-weight: 600;
-        text-align: center;
-        margin-bottom: 1.5rem;
-    }
-    
-    .review-widgets {
-        display: grid;
-        gap: 1rem;
-        grid-template-columns: 1fr;
-    }
-    
-    @media (min-width: 640px) {
-        .review-widgets {
-            grid-template-columns: 1fr 1fr;
-        }
-    }
-    
-    .review-widget {
-        background: rgba(255, 255, 255, 0.05);
-        border-radius: 12px;
-        padding: 1.25rem;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        transition: all 0.3s ease;
-    }
-    
-    .review-widget:hover {
-        background: rgba(255, 255, 255, 0.08);
-        border-color: rgba(255, 255, 255, 0.15);
-        transform: translateY(-1px);
-    }
-    
-    .review-widget-header {
-        display: flex;
-        align-items: center;
-        margin-bottom: 0.75rem;
-    }
-    
-    .review-icon {
-        margin-right: 0.5rem;
-        flex-shrink: 0;
-    }
-    
-    .review-widget-title {
-        color: #e0e0e0;
-        font-weight: 600;
-        font-size: 1rem;
-    }
-    
-    .review-widget-description {
-        color: #a0a0a0;
-        font-size: 0.85rem;
-        margin-bottom: 1rem;
-        line-height: 1.4;
-    }
-    
-    .review-widget-link {
-        display: inline-flex;
-        align-items: center;
-        background: #f3eee2;
-        color: #0b0d14;
-        padding: 0.6rem 1rem;
-        border-radius: 8px;
-        text-decoration: none;
-        font-weight: 600;
-        font-size: 0.9rem;
-        transition: all 0.3s ease;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-    }
-    
-    .review-widget-link:hover {
-        background: #faf7ef;
-        transform: translateY(-1px);
-        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.2);
-        color: #0b0d14;
-        text-decoration: none;
-    }
-    
-    .trustpilot-widget-container .review-widget-link {
-        background: linear-gradient(135deg, #00b67a, #00a56b);
-    }
-    
-    .trustpilot-widget-container .review-widget-link:hover {
-        background: linear-gradient(135deg, #00c98d, #00b67a);
-    }
-    
-    .kycnotme-widget-container .review-widget-link {
-        background: linear-gradient(135deg, #cd853f, #daa520);
-    }
-    
-    .kycnotme-widget-container .review-widget-link:hover {
-        background: linear-gradient(135deg, #daa520, #f4a460);
-    }
-    
-    .contact-section {
-        margin-top: 1.5rem;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 12px;
-        background: rgba(255, 255, 255, 0.02);
-        transition: all 0.3s ease;
-    }
-    
-    .contact-section summary {
-        list-style: none;
-    }
-    
-    .contact-section summary::-webkit-details-marker {
-        display: none;
-    }
-    
-    .contact-header {
-        padding: 1rem;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        background: rgba(255, 255, 255, 0.05);
-        transition: all 0.3s ease;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 12px;
-    }
-    
-    .contact-section[open] .contact-header {
-        border-bottom-left-radius: 0;
-        border-bottom-right-radius: 0;
-    }
-    
-    .contact-header:hover {
-        background: rgba(255, 255, 255, 0.08);
-    }
-    
-    .contact-header-left {
-        display: flex;
-        align-items: center;
-    }
-    
-    .contact-title {
-        color: #e0e0e0;
-        font-weight: 600;
-        font-size: 1rem;
-        margin-left: 0.5rem;
-    }
-    
-    .contact-chevron {
-        transition: transform 0.3s ease;
-        color: #a0a0a0;
-    }
-    
-    .contact-section[open] .contact-chevron {
-        transform: rotate(180deg);
-    }
-    
-    .contact-content {
-        animation: slideDown 0.3s ease;
-    }
-    
-    @keyframes slideDown {
-        from {
-            opacity: 0;
-            transform: translateY(-10px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-    
-    .contact-inner {
-        padding: 1.5rem;
-    }
-    
-    .contact-description {
-        color: #a0a0a0;
-        font-size: 0.9rem;
-        margin-bottom: 1.5rem;
-        line-height: 1.4;
-    }
-    
-    .contact-links {
-        display: grid;
-        gap: 1rem;
-        grid-template-columns: 1fr;
-    }
-    
-    @media (min-width: 640px) {
-        .contact-links {
-            grid-template-columns: 1fr 1fr;
-        }
-    }
-    
-    .contact-link {
-        display: flex;
-        align-items: center;
-        padding: 0.8rem 1rem;
-        background: rgba(255, 255, 255, 0.05);
-        border-radius: 8px;
-        text-decoration: none;
-        color: #e0e0e0;
-        transition: all 0.3s ease;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-    }
-    
-    .contact-link:hover {
-        background: rgba(255, 255, 255, 0.1);
-        border-color: rgba(255, 255, 255, 0.2);
-        transform: translateY(-1px);
-        color: #ffffff;
-        text-decoration: none;
-    }
-    
-    .contact-link-icon {
-        margin-right: 0.75rem;
-        flex-shrink: 0;
-    }
-    
-    .contact-link-content {
-        flex: 1;
-    }
-    
-    .contact-link-title {
-        font-weight: 600;
-        font-size: 0.95rem;
-        margin-bottom: 0.2rem;
-    }
-    
-    .contact-link-subtitle {
-        font-size: 0.8rem;
-        color: #a0a0a0;
-    }
-    
-    .telegram-link:hover {
-        background: rgba(0, 136, 204, 0.1);
-        border-color: rgba(0, 136, 204, 0.3);
-    }
-
-    .simplex-link:hover {
-        background: rgba(76, 175, 80, 0.1);
-        border-color: rgba(76, 175, 80, 0.3);
-    }
-
-    .pro-invite-toggle {
-        position: absolute;
-        opacity: 0;
-        pointer-events: none;
-    }
-
-    .pro-invite-overlay {
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.75);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 1000;
-        padding: 1rem;
-    }
-
-    .pro-invite-toggle:checked ~ .pro-invite-overlay {
-        display: none;
-    }
-
-    .pro-invite-modal {
-        position: relative;
-        background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01)), #11151c;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 16px;
-        padding: 1.5rem;
-        max-width: 440px;
-        width: 100%;
-        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
-        text-align: left;
-    }
-
-    .pro-invite-close {
-        position: absolute;
-        top: 0.6rem;
-        right: 0.9rem;
-        cursor: pointer;
-        color: #a0a0a0;
-        font-size: 1.6rem;
-        line-height: 1;
-    }
-
-    .pro-invite-close:hover {
-        color: #ffffff;
-    }
-
-    .pro-invite-recall {
-        display: inline-block;
-        cursor: pointer;
-        color: #f3eee2;
-        font-weight: 600;
-        font-size: 0.95rem;
-    }
-
-    .pro-invite-recall:hover {
-        text-decoration: underline;
-    }
- </style>
-		<form action="" method="get">
-			if largeTradeInviteCode != "" {
-				<input type="checkbox" id="pro-invite-dismiss" class="pro-invite-toggle"/>
-				<div class="pro-invite-overlay">
-					<div class="pro-invite-modal">
-						<label for="pro-invite-dismiss" class="pro-invite-close" aria-label="Close">×</label>
-						<p style="color: #ffffff; font-weight: 700; font-size: 1.05rem; margin-bottom: 0.5rem;">🔑 You've been invited to CypherGoat Pro</p>
-						<p style="color: #a0a0a0; font-size: 0.9rem; line-height: 1.4; margin-bottom: 0.75rem;">
-							A private trading terminal you can't sign up for. You have to be invited, and this trade earned yours. Every trade insured up to $50,000. Zero KYC, ever.
-						</p>
-						<div class="code-block" style="text-align: center; font-size: 1.1rem; letter-spacing: 0.05em; margin-bottom: 0.75rem;">
-							{ largeTradeInviteCode }
+			.pro-invite-recall {
+				display: inline-block;
+				margin-top: 1rem;
+				color: var(--cg-cta);
+				font-weight: 600;
+				cursor: pointer;
+			}
+		</style>
+		if largeTradeInviteCode != "" {
+			<input type="checkbox" id="pro-invite-dismiss" class="pro-invite-toggle"/>
+			<div class="pro-invite-overlay" role="dialog" aria-modal="true" aria-labelledby="pro-invite-title">
+				<div class="pro-invite-modal cg-card">
+					<label for="pro-invite-dismiss" class="pro-invite-close cg-btn cg-btn--ghost" aria-label="Close">
+						<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"></path></svg>
+					</label>
+					<h2 id="pro-invite-title">🔑 You've been invited to CypherGoat Pro</h2>
+					<p>A private trading terminal you can't sign up for. You have to be invited, and this trade earned yours. Every trade insured up to $50,000. Zero KYC, ever.</p>
+					<div class="cg-copyfield">
+						<span class="cg-copyfield__value" id="pro-code" style="text-align:center;letter-spacing:0.05em">{ largeTradeInviteCode }</span>
+						<button type="button" class="cg-btn cg-copy" data-copy-target="#pro-code"><span class="cg-copy__label">Copy</span></button>
+					</div>
+					<a href={ templ.URL("https://pro.cyphergoat.com/redeem?code=" + largeTradeInviteCode) } target="_blank" rel="noopener" class="cg-btn cg-btn--primary cg-btn--block" style="margin-top:0.75rem">
+						Redeem at pro.cyphergoat.com
+					</a>
+					<p style="margin:0.75rem 0 0;font-size:var(--cg-text-xs)">It's the only door in, and it only opens once. Keep it safe.</p>
+				</div>
+			</div>
+		}
+		<div class="flow-page flow-page--wide" data-tx-live data-status={ transaction.Status } data-done={ boolAttr(txFinal(transaction)) }>
+			<div class="flow-top">
+				@flowSteps(3)
+				if !txFinal(transaction) {
+					<span class="tx-updated cg-js-only" id="tx-updated" aria-live="off">Updates automatically</span>
+					<span class="tx-updated cg-nojs-only">Use "Refresh status" below for updates</span>
+				}
+			</div>
+			if !transaction.Done && largeTradeEligible {
+				<p class="cg-callout" style="margin:0 0 0.75rem">
+					<span>🔑 Complete this trade to receive an invite to <strong>CypherGoat Pro</strong>, our invite-only terminal.</span>
+				</p>
+			}
+			@txMainCard(transaction, cgPay, true)
+			if TxStatus(transaction) == StatusCompleted {
+				<div class="flow-card cg-card tx-done" style="margin-top:1rem">
+					<div class="tx-done__icon" aria-hidden="true">
+						<svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"></path></svg>
+					</div>
+					<p class="flow-title" style="font-size:var(--cg-text-xl)">Thanks for using CypherGoat</p>
+					<p class="flow-sub">Keep a receipt for your records.</p>
+					<a href={ templ.URL("/download/" + transaction.CGID) } class="cg-btn cg-btn--primary" style="margin-top:1rem" download>
+						<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 2v8m0 0 3-3m-3 3L5 7M2.5 11v1.5a1.5 1.5 0 0 0 1.5 1.5h8a1.5 1.5 0 0 0 1.5-1.5V11" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+						Download receipt (PDF)
+					</a>
+					if largeTradeInviteCode != "" {
+						<div>
+							<label for="pro-invite-dismiss" class="pro-invite-recall">🔑 View your CypherGoat Pro invite</label>
 						</div>
-						<a
-							href={ templ.URL("https://pro.cyphergoat.com/redeem?code=" + largeTradeInviteCode) }
-							target="_blank"
-							rel="noopener"
-							class="refresh-btn"
-							style="text-decoration: none; display: flex; align-items: center; justify-content: center;"
-						>
-							Redeem at pro.cyphergoat.com
-						</a>
-						<p style="color: #a0a0a0; font-size: 0.8rem; margin-top: 0.6rem;">
-							It's the only door in, and it only opens once. Keep it safe.
-						</p>
+					}
+					<p class="flow-sub" style="margin-top:1.5rem">How did it go? An honest review helps other people choose.</p>
+					<div class="tx-review">
+						<a href="https://www.trustpilot.com/evaluate/cyphergoat.com" target="_blank" rel="noopener" class="cg-btn cg-btn--sm">Review on Trustpilot</a>
+						<a href="https://kycnot.me/service/cyphergoat/review" target="_blank" rel="noopener" class="cg-btn cg-btn--sm">Review on KYCnot.me</a>
 					</div>
 				</div>
 			}
-			<div class="flex items-center justify-center min-h-screen bg-[#121520] pb-4 sm:pb-0">
-				<div class="transaction-card mx-4 my-6">
-					if transaction.Done != true && largeTradeEligible {
-						<div style="border: 1px solid rgba(255,255,255,0.08); border-radius: 0.5rem; padding: 0.5rem 0.75rem; margin-bottom: 1rem;">
-							<p style="color: #8a8a8a; font-size: 0.8rem; line-height: 1.4;">🔑 Complete this trade to receive an invite to <span style="color: #d0d0d0;">CypherGoat Pro</span>, our invite-only terminal.</p>
+			<div class="flow-card cg-card" style="margin-top:1rem">
+				<h2 class="cg-label" style="margin-bottom:1rem">Progress</h2>
+				@txTimeline(transaction)
+			</div>
+			@txDetails(transaction, cgPay)
+			@txSupport(transaction)
+			<form method="get" action="" class="flow-fineprint">
+				<button type="submit" class="cg-btn cg-btn--ghost cg-btn--sm">Refresh status</button>
+			</form>
+		</div>
+		@Footer()
+	}
+}
+
+// txMainCard is the one thing the user must act on: where and what to send,
+// or the current status once the deposit has been seen.
+templ txMainCard(t api.Transaction, cgPay bool, primary bool) {
+	{{ st := TxStatus(t) }}
+	<div class="flow-card cg-card">
+		<div class="tx-head">
+			<p class="tx-status">
+				<span class={ "tx-pulse", templ.KV("is-done", st == StatusCompleted), templ.KV("is-problem", st.IsProblem()) } aria-hidden="true"></span>
+				{ statusHeadline(t) }
+				if t.Status != "" && st != StatusCompleted {
+					<span class="cg-chip" title="Status reported by the exchange">{ t.Status }</span>
+				}
+			</p>
+			@txTrackButton(t)
+		</div>
+		if txAwaitingDeposit(t) {
+			if primary {
+				<h1 class="flow-title">Send { strings.ToUpper(t.Coin1) } to start your swap</h1>
+			}
+			<div class="tx-amount">
+				<span class="tx-amount__value" id={ "send-amount-" + t.CGID }>{ FormatFloat(t.SendAmount) }</span>
+				<span class="tx-amount__ticker">{ strings.ToUpper(t.Coin1) }</span>
+				<button type="button" class="cg-btn cg-btn--sm cg-copy" data-copy={ FormatFloat(t.SendAmount) } aria-label="Copy amount"><span class="cg-copy__label">Copy amount</span></button>
+			</div>
+			if t.IsPayment {
+				<p class="flow-network-warn" style="margin-top:0.5rem">
+					<svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1a4.5 4.5 0 0 0-4.5 4.5V8H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 7V5.5a3 3 0 1 0-6 0V8h6Z" clip-rule="evenodd"></path></svg>
+					<span><strong>Fixed rate: send exactly this amount.</strong> A different amount may delay or refund the swap.</span>
+				</p>
+			}
+			if note := CoinNetworkNote(t.Coin1, t.Network1); note != "" {
+				<p class="flow-network-warn" style="margin-top:0.5rem">
+					<svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8.5 2.9a1.7 1.7 0 0 1 3 0l6.3 11.3a1.7 1.7 0 0 1-1.5 2.5H3.7a1.7 1.7 0 0 1-1.5-2.5L8.5 2.9ZM10 7a.8.8 0 0 1 .8.8v3.4a.8.8 0 0 1-1.6 0V7.8A.8.8 0 0 1 10 7Zm0 8a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" clip-rule="evenodd"></path></svg>
+					<span>Send <strong>{ strings.ToUpper(t.Coin1) } { note }</strong> only. Other networks can't be recovered.</span>
+				</p>
+			}
+			<div class="tx-deposit">
+				<div>
+					<p class="cg-label" id={ "addr-label-" + t.CGID }>Deposit address</p>
+					<div class="cg-copyfield">
+						<span class="cg-copyfield__value" id={ "deposit-address-" + t.CGID } aria-labelledby={ "addr-label-" + t.CGID }>{ t.Address }</span>
+						<button type="button" class="cg-btn cg-copy" data-copy={ t.Address } aria-label="Copy deposit address"><span class="cg-copy__label">Copy</span></button>
+					</div>
+					if t.Memo != "" {
+						<p class="cg-label" style="margin-top:1rem">Memo <span class="cg-chip cg-chip--caution" style="margin-left:0.35rem">Required</span></p>
+						<div class="cg-copyfield">
+							<span class="cg-copyfield__value">{ t.Memo }</span>
+							<button type="button" class="cg-btn cg-copy" data-copy={ t.Memo } aria-label="Copy memo"><span class="cg-copy__label">Copy</span></button>
 						</div>
 					}
-					<h2 class="transaction-header">{ transaction.Provider }</h2>
-					if strings.ToLower(transaction.Provider) == "thorchain" {
-						<div style="background: linear-gradient(135deg, rgba(255, 165, 0, 0.15), rgba(255, 140, 0, 0.15)); border: 1px solid rgba(255, 165, 0, 0.3); border-radius: 12px; padding: 1rem; margin-bottom: 1.5rem;">
-							<div style="display: flex; align-items: flex-start;">
-								<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 16 16" style="color: #FFA500; flex-shrink: 0; margin-right: 0.75rem; margin-top: 0.125rem;">
-									<path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"></path>
-								</svg>
-								<div>
-									<div style="color: #FFA500; font-weight: 700; font-size: 1rem; margin-bottom: 0.5rem;">
-										⚠️ Memo / OP_RETURN required
-									</div>
-									<div style="color: #e0e0e0; font-size: 0.9rem; line-height: 1.5;">
-										THORChain swaps require a <strong>memo</strong> to be included <strong>inside the transaction</strong>.
-										Depending on the sending chain, this is added as a <strong>memo</strong>, <strong>OP_RETURN</strong>, or <strong>transaction data</strong> field.
-										<br/>
-										<br/>
-										If the memo is missing, modified, or your wallet does not support it, the swap will <strong>not execute</strong> and recovery may be slow or impossible.
-										Please copy the memo <strong>exactly as shown</strong> and double-check the <strong>address</strong>, <strong>amount</strong>, and <strong>memo</strong> before sending.
-									</div>
-								</div>
-							</div>
-						</div>
-					}
-					<div class="transaction-section">
-						<div class="section-label">Transaction Status</div>
-						<div class="section-value">
-							if transaction.Status == "" {
-								<span class="font-medium text-blue-400">Created</span>
-							} else {
-								<span class="font-medium text-blue-400">{ transaction.Status }</span>
-							}
-						</div>
-					</div>
-					<div class="transaction-section">
-						<div class="section-label">You Send</div>
-						<div class="section-value">
-							<span style="display:inline-flex;align-items:center;">
-								{ FormatFloat(transaction.SendAmount) } { strings.ToUpper(transaction.Coin1) }
-								if transaction.IsPayment {
-									<span class="send-lock-badge" style="position:relative;display:inline-flex;align-items:center;">
-										<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" style="margin-left:6px;vertical-align:middle;" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
-											<path d="M5.25 7V4.5a2.75 2.75 0 0 1 5.5 0V7"></path>
-											<rect x="3.5" y="7" width="9" height="7" rx="2"></rect>
-											<circle cx="8" cy="9.75" r="1.05" fill="currentColor" stroke="none"></circle>
-											<path d="M8 10.8v1.7"></path>
-										</svg>
-										<span class="tooltip-text" style="visibility:hidden;opacity:0;position:absolute;bottom:125%;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:6px 12px;border-radius:6px;font-size:0.95em;white-space:nowrap;transition:opacity 0.2s;z-index:10;">
-											This is a fixed rate exchange, send <b>EXACTLY</b> the amount specified.
-										</span>
-									</span>
-								}
-							</span>
-						</div>
-					</div>
-					<div class="transaction-section">
-						if cgPay {
-							<div class="section-label">They Receive</div>
-						} else {
-							<div class="section-label">You Receive</div>
+					<p class="flow-hint">
+						{ statusExplainer(t) }
+						if !txFinal(t) {
+							<span class="cg-js-only">This page updates automatically.</span>
+							<span class="cg-nojs-only">Refresh the page to check progress.</span>
 						}
-						<div class="section-value">
-							<span style="display:inline-flex;align-items:center;">
-								if transaction.ReceiveAmount > 0 {
-									{ FormatFloat(transaction.ReceiveAmount) } { strings.ToUpper(transaction.Coin2) }
-								} else {
-									{ FormatFloat(transaction.EstimateAmount) } { strings.ToUpper(transaction.Coin2) }
-								}
-								if transaction.IsPayment {
-									<span class="receive-lock-badge" style="position:relative;display:inline-flex;align-items:center;">
-										<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" style="margin-left:6px;vertical-align:middle;" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
-											<path d="M5.25 7V4.5a2.75 2.75 0 0 1 5.5 0V7"></path>
-											<rect x="3.5" y="7" width="9" height="7" rx="2"></rect>
-											<circle cx="8" cy="9.75" r="1.05" fill="currentColor" stroke="none"></circle>
-											<path d="M8 10.8v1.7"></path>
-										</svg>
-										<span class="tooltip-text" style="visibility:hidden;opacity:0;position:absolute;bottom:125%;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:6px 12px;border-radius:6px;font-size:0.95em;white-space:nowrap;transition:opacity 0.2s;z-index:10;">
-											You will receive <b>exactly</b> the amount shown.
-										</span>
-									</span>
-								}
-							</span>
-						</div>
-					</div>
-					<div class="transaction-section">
-						<div class="section-label">Send Address</div>
-						<div class="code-block">{ transaction.Address }</div>
-					</div>
-					if transaction.Memo != "" {
-						<div class="transaction-section">
-							<div class="section-label">Memo <span class="required-tag">REQUIRED</span></div>
-							<div class="code-block">{ transaction.Memo }</div>
-						</div>
-					}
-					<div class="transaction-section text-center">
-						<button
-							id="toggleButton"
-							type="button"
-							onclick={ toggleQRCodeHandler(transaction.Address) }
-							class="qr-toggle-btn"
-						>
-							<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16">
-								<path d="M1 1h5v5H1zM1 10h5v5H1zM10 1h5v5h-5z"></path>
-								<path d="M10 10h1v1h-1zm1 1h1v1h-1zm1 1h1v1h-1zm1 0h1v-1h-1zm0-1h1V9h-1zm1-3h-1v1h1zm0 1h-1v1h1zm-2-1h-1v1h1zm0 1h-1v1h1z"></path>
-							</svg>
-							if transaction.Done {
-								Show QR Code
-							} else {
-								Hide QR Code
-							}
-						</button>
-						<div class="mt-4" id="qrcode-container">
-							if transaction.Done {
-								<img id="qrcode" src={ "/generate?text=" + transaction.Address } alt="QR Code" class="mx-auto border-4 border-white rounded-lg hidden"/>
-							} else {
-								<img id="qrcode" src={ "/generate?text=" + transaction.Address } alt="QR Code" class="mx-auto border-4 border-white rounded-lg"/>
-							}
-						</div>
-					</div>
-					if strings.ToLower(transaction.Provider) != "thorchain" && strings.ToLower(transaction.Provider) != "bitania" {
-						<div class="transaction-section">
-							<div class="section-label">Exchange Link</div>
-							<div class="section-value">
-								<a href={ templ.URL(transaction.Track) } class="external-link" target="_blank">
-									{ strings.ToLower(transaction.Provider) }
-									<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" class="inline-block ml-1">
-										<path fill-rule="evenodd" d="M8.636 3.5a.5.5 0 0 0-.5-.5H1.5A1.5 1.5 0 0 0 0 4.5v10A1.5 1.5 0 0 0 1.5 16h10a.5.5 0 0 0 1.5-1.5V7.864a.5.5 0 0 0-1 0V14.5a.5.5 0 0 1-.5.5h-10a.5.5 0 0 1-.5-.5v-10a.5.5 0 0 1 .5-.5h6.636a.5.5 0 0 0 .5-.5z"></path>
-										<path fill-rule="evenodd" d="M16 .5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0 0 1h3.793L6.146 9.146a.5.5 0 1 0 .708.708L15 1.707V5.5a.5.5 0 0 0 1 0v-5z"></path>
-									</svg>
-								</a>
-							</div>
-						</div>
-					}
-					<div class="transaction-section">
-						<div class="section-label">CypherGoat ID</div>
-						<div class="section-value font-mono">{ transaction.CGID }</div>
-					</div>
-					if transaction.Done != true {
-						<button type="submit" class="refresh-btn">
-							<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16" class="mr-2">
-								<path fill-rule="evenodd" d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2v1z"></path>
-								<path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466z"></path>
-							</svg>
-							Refresh Status
-						</button>
-					}
-					if transaction.Done == true {
-						<a href={ templ.URL("/download/" + transaction.CGID) } class="refresh-btn" style="text-decoration: none; margin-top: 0.75rem; display: flex; align-items: center; justify-content: center;" download>
-							<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16" class="mr-2">
-								<path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"></path>
-								<path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z"></path>
-							</svg>
-							Download Receipt (PDF)
-						</a>
-						<div class="divider"></div>
-						<div class="success-container">
-							<div class="success-icon">
-								<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 16 16" class="text-green-500">
-									<path d="M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0z"></path>
-								</svg>
-							</div>
-							<p class="text-xl font-bold text-green-400 mb-2">Transaction Complete</p>
-							<p class="text-gray-300">Thank you for using CypherGoat</p>
-							if largeTradeInviteCode != "" {
-								<div class="divider"></div>
-								<label for="pro-invite-dismiss" class="pro-invite-recall">🔑 View your CypherGoat Pro invite</label>
-							}
-							<!-- Unified Review Section -->
-							<div class="review-section">
-								<h3 class="review-section-title">Share your experience</h3>
-								<div class="review-widgets">
-									<div class="review-widget trustpilot-widget-container">
-										<div class="review-widget-header">
-											<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16" class="review-icon text-green-500">
-												<path d="M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z"></path>
-											</svg>
-											<span class="review-widget-title">Trustpilot</span>
-										</div>
-										<a href="https://www.trustpilot.com/evaluate/cyphergoat.com" target="_blank" rel="noopener" class="block">
-											<img src="/static/tp.jpg" width="200" height="60" alt="Leave a review on Trustpilot" class="mx-auto mt-2"/>
-										</a>
-									</div>
-									<!-- KYCnotme widget -->
-									<div class="review-widget kycnotme-widget-container">
-										<div class="review-widget-header">
-											<img src="/static/kycnm_logo.svg" width="20" height="20" alt="KYCnot.me logo" class="review-icon"/>
-											<span class="review-widget-title">KYCnot.me</span>
-										</div>
-										<a href="https://kycnot.me/service/cyphergoat/review" target="_blank" rel="noopener" class="block">
-											<img src="/static/kycnotme.svg" width="200" height="60" alt="Leave a review on KYCnot.me" class="mx-auto mt-2"/>
-										</a>
-									</div>
-								</div>
-							</div>
-						</div>
-						<div class="divider"></div>
-					}
-					if transaction.Done == false {
-						<!-- Contact Support Section -->
-						<details class="contact-section">
-							<summary class="contact-header">
-								<div class="contact-header-left">
-									<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16" class="text-yellow-500">
-										<path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"></path>
-										<path d="M7.002 11a1 1 0 1 1 2 0 1 1 0 0 1-2 0zM7.1 4.995a.905.905 0 1 1 1.8 0l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 4.995z"></path>
-									</svg>
-									<span class="contact-title">Problem with your transaction?</span>
-								</div>
-								<svg class="contact-chevron" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-									<path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"></path>
-								</svg>
-							</summary>
-							<div class="contact-content">
-								<div class="contact-inner">
-									<p class="contact-description">
-										Need help with your transaction? Our support team is available to assist you through secure messaging platforms.
-									</p>
-									<div class="contact-links">
-										<a href="https://t.me/CypherGoatSupport" target="_blank" rel="noopener" class="contact-link telegram-link">
-											<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 16 16" class="contact-link-icon text-blue-400">
-												<path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0zM8.287 5.906c-.778.324-2.334.994-4.666 2.01-.378.15-.577.298-.595.442-.03.243.275.339.69.47l.175.055c.408.133.958.288 1.243.294.26.006.549-.1.868-.32 2.179-1.471 3.304-2.214 3.374-2.23.05-.012.12-.026.166.016.047.041.042.12.037.141-.03.129-1.227 1.241-1.846 1.817-.193.18-.33.307-.358.336a8.154 8.154 0 0 1-.188.186c-.38.366-.664.64.015 1.088.327.216.589.393.85.571.284.194.568.387.936.629.093.06.183.125.27.187.331.236.63.448.997.414.214-.02.435-.22.547-.82.265-1.417.786-4.486.906-5.751a1.426 1.426 0 0 0-.013-.315.337.337 0 0 0-.114-.217.526.526 0 0 0-.31-.093c-.3.005-.763.166-2.984 1.09z"></path>
-											</svg>
-											<div class="contact-link-content">
-												<div class="contact-link-title">Telegram</div>
-												<div class="contact-link-subtitle">CypherGoatSupport</div>
-											</div>
-										</a>
-										<a href="https://smp15.simplex.im/a#x8Q20y3KcKabkLeCFyDMvUDgaf3EdQQh_0eE3xyxBYw" target="_blank" rel="noopener" class="contact-link simplex-link">
-											<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 16 16" class="contact-link-icon text-green-400">
-												<path d="M8 1a2.5 2.5 0 0 1 2.5 2.5V4h-5v-.5A2.5 2.5 0 0 1 8 1zm3.5 3v-.5a3.5 3.5 0 1 0-7 0V4H1v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V4h-3.5zM2 5h12v9a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5z"></path>
-											</svg>
-											<div class="contact-link-content">
-												<div class="contact-link-title">SimpleX Chat</div>
-												<div class="contact-link-subtitle">Private messaging</div>
-											</div>
-										</a>
-									</div>
-								</div>
-							</div>
-						</details>
-					}
+					</p>
+				</div>
+				<div class="tx-qr">
+					<img src={ "/generate?text=" + t.Address } alt={ "QR code for the deposit address " + t.Address } width="148" height="148"/>
 				</div>
 			</div>
-		</form>
-		<script>
-        // Check if QR is initially visible (hidden class not present)
-        let qrCodeVisible = !document.getElementById('qrcode').classList.contains('hidden');
-        
-        function toggleQRCode(text) {
-            const img = document.getElementById('qrcode');
-            const button = document.getElementById('toggleButton');
-            if (qrCodeVisible) {
-                img.classList.add('hidden');
-                button.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="M1 1h5v5H1zM1 10h5v5H1zM10 1h5v5h-5z"/><path d="M10 10h1v1h-1zm1 1h1v1h-1zm1 1h1v1h-1zm1 0h1v-1h-1zm0-1h1V9h-1zm1-3h-1v1h1zm0 1h-1v1h1zm-2-1h-1v1h1zm0 1h-1v1h1z"/></svg> Show QR Code';
-            } else {
-                // QR code is already loaded in the src, just show it
-                img.classList.remove('hidden');
-                button.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708z"/></svg> Hide QR Code';
-            }
-            qrCodeVisible = !qrCodeVisible;
-        }
-            document.addEventListener('DOMContentLoaded', function() {
-        var sendLock = document.querySelector('.send-lock-badge');
-        if (sendLock) {
-            sendLock.onmouseenter = function() {
-                var tip = sendLock.querySelector('.tooltip-text');
-                tip.style.visibility = 'visible';
-                tip.style.opacity = '1';
-            };
-            sendLock.onmouseleave = function() {
-                var tip = sendLock.querySelector('.tooltip-text');
-                tip.style.visibility = 'hidden';
-                tip.style.opacity = '0';
-            };
-        }
+			if strings.ToLower(t.Provider) == "thorchain" {
+				<div class="cg-callout cg-callout--warning flow-section" role="note">
+					<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8.5 2.9a1.7 1.7 0 0 1 3 0l6.3 11.3a1.7 1.7 0 0 1-1.5 2.5H3.7a1.7 1.7 0 0 1-1.5-2.5L8.5 2.9ZM10 7a.8.8 0 0 1 .8.8v3.4a.8.8 0 0 1-1.6 0V7.8A.8.8 0 0 1 10 7Zm0 8a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" clip-rule="evenodd"></path></svg>
+					<div>
+						<strong>Include the memo, or the swap won't run.</strong>
+						Depending on the sending chain, add it as a <strong>memo</strong>, <strong>OP_RETURN</strong> or <strong>transaction data</strong> field. If it's missing, changed, or your wallet doesn't support it, recovery may be slow or impossible. Double-check the address, amount and memo before sending.
+					</div>
+				</div>
+			}
+		} else {
+			if primary {
+				<h1 class="flow-title">{ statusHeadline(t) }</h1>
+			}
+			<p class="flow-sub">{ statusExplainer(t) }</p>
+			<dl class="flow-summary">
+				@summaryRow(txSentLabel(st)) {
+					@coinAmount(FormatFloat(t.SendAmount), t.Coin1, t.Network1)
+				}
+				@summaryRow(txReceiveLabel(t, cgPay)) {
+					@coinAmount(FormatAmount(txReceiveAmount(t)), t.Coin2, t.Network2)
+				}
+			</dl>
+		}
+	</div>
+}
 
-        var receiveLock = document.querySelector('.receive-lock-badge');
-        if (receiveLock) {
-            receiveLock.onmouseenter = function() {
-                var tip = receiveLock.querySelector('.tooltip-text');
-                tip.style.visibility = 'visible';
-                tip.style.opacity = '1';
-            };
-            receiveLock.onmouseleave = function() {
-                var tip = receiveLock.querySelector('.tooltip-text');
-                tip.style.visibility = 'hidden';
-                tip.style.opacity = '0';
-            };
-        }
-    });
-    </script>
+func txSentLabel(st CGStatus) string {
+	if st.IsProblem() {
+		return "Deposit amount"
 	}
+	return "You sent"
+}
+
+func txReceiveLabel(t api.Transaction, cgPay bool) string {
+	if cgPay {
+		return "They receive"
+	}
+	if TxStatus(t) == StatusCompleted || t.IsPayment {
+		return "You receive"
+	}
+	return "You get (estimated)"
+}
+
+// txTrackButton links to the swap on the exchange's own site. Many people
+// follow progress there, so it sits at the top of the status card.
+templ txTrackButton(t api.Transaction) {
+	if txHasTrackLink(t) {
+		<a href={ templ.URL(t.Track) } target="_blank" rel="noopener" class="cg-btn cg-btn--sm tx-track" aria-label={ "Track this swap on " + t.Provider + " (opens in a new tab)" }>
+			Track on { t.Provider }
+			<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 3.5H3.5v9h9V10M9 2.5h4.5V7M13.5 2.5 7.5 8.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+		</a>
+	}
+}
+
+templ txTimeline(t api.Transaction) {
+	<ol class="tx-timeline">
+		@txStep(0, t, "Waiting for your deposit", "Send the amount shown to the deposit address.")
+		@txStep(1, t, "Confirming deposit", "The exchange waits for network confirmations. Time depends on the coin.")
+		@txStep(2, t, "Exchanging", "The exchange converts your coins at the quoted rate.")
+		@txStep(3, t, "Sending to your wallet", "Your coins are on their way to your address.")
+	</ol>
+}
+
+templ txStep(i int, t api.Transaction, title, text string) {
+	{{ state := stepState(i, t) }}
+	<li class="tx-step" data-state={ state }>
+		<span class="tx-step__dot" aria-hidden="true">
+			<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m3.5 8.5 3 3 6-7" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+		</span>
+		<div>
+			<p class="tx-step__title">
+				{ title }
+				if state == "done" {
+					<span class="cg-visually-hidden">(done)</span>
+				} else if state == "current" {
+					<span class="cg-visually-hidden">(in progress)</span>
+				}
+			</p>
+			if state == "current" {
+				<p class="tx-step__text">{ text }</p>
+			} else if state == "problem" {
+				<p class="tx-step__text">{ statusExplainer(t) }</p>
+			}
+		</div>
+	</li>
+}
+
+templ txDetails(t api.Transaction, cgPay bool) {
+	<details class="tx-details">
+		<summary>Swap details</summary>
+		<div class="tx-details__body">
+			<dl class="flow-summary">
+				@summaryRow("You send") {
+					@coinAmount(FormatFloat(t.SendAmount), t.Coin1, t.Network1)
+				}
+				@summaryRow(txReceiveLabel(t, cgPay)) {
+					@coinAmount(FormatAmount(txReceiveAmount(t)), t.Coin2, t.Network2)
+				}
+				@summaryRow("Exchange") {
+					if txHasTrackLink(t) {
+						<a href={ templ.URL(t.Track) } target="_blank" rel="noopener" class="flow-ticker">{ t.Provider } ↗</a>
+					} else {
+						<span>{ t.Provider }</span>
+					}
+				}
+				if t.DestinationAddress != "" {
+					@summaryRow("Payout address") {
+						<span class="cg-mono" style="word-break:break-all;font-weight:500;font-size:var(--cg-text-sm)">{ t.DestinationAddress }</span>
+					}
+				}
+				@summaryRow("CypherGoat ID") {
+					<span class="cg-mono">{ t.CGID }</span>
+					<button type="button" class="cg-btn cg-btn--sm cg-copy" data-copy={ t.CGID } aria-label="Copy CypherGoat ID"><span class="cg-copy__label">Copy</span></button>
+				}
+				if created := txCreated(t); created != "" {
+					@summaryRow("Created") {
+						<span style="font-weight:500">{ created }</span>
+					}
+				}
+			</dl>
+			<p class="flow-hint">Bookmark this page, or use <a href="/track" style="color:var(--cg-text-muted);text-decoration:underline">Track swap</a> with your CypherGoat ID to come back later.</p>
+		</div>
+	</details>
+}
+
+templ txSupport(t api.Transaction) {
+	<div class="flow-card cg-card" style="margin-top:1rem">
+		<h2 class="cg-label" style="margin-bottom:0.25rem">Need help?</h2>
+		<p class="flow-sub" style="font-size:var(--cg-text-sm)">Message support with your CypherGoat ID <span class="cg-mono" style="color:var(--cg-text)">{ t.CGID }</span>.</p>
+		<div class="tx-support">
+			<a href="https://t.me/CypherGoatSupport" target="_blank" rel="noopener" class="cg-btn">
+				<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0zM8.287 5.906c-.778.324-2.334.994-4.666 2.01-.378.15-.577.298-.595.442-.03.243.275.339.69.47l.175.055c.408.133.958.288 1.243.294.26.006.549-.1.868-.32 2.179-1.471 3.304-2.214 3.374-2.23.05-.012.12-.026.166.016.047.041.042.12.037.141-.03.129-1.227 1.241-1.846 1.817-.193.18-.33.307-.358.336a8.154 8.154 0 0 1-.188.186c-.38.366-.664.64.015 1.088.327.216.589.393.85.571.284.194.568.387.936.629.093.06.183.125.27.187.331.236.63.448.997.414.214-.02.435-.22.547-.82.265-1.417.786-4.486.906-5.751a1.426 1.426 0 0 0-.013-.315.337.337 0 0 0-.114-.217.526.526 0 0 0-.31-.093c-.3.005-.763.166-2.984 1.09z"></path></svg>
+				Telegram
+			</a>
+			<a href="https://smp15.simplex.im/a#x8Q20y3KcKabkLeCFyDMvUDgaf3EdQQh_0eE3xyxBYw" target="_blank" rel="noopener" class="cg-btn">
+				<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.5" y="7" width="11" height="7.5" rx="2"></rect><path d="M5 7V5a3 3 0 0 1 6 0v2"></path></svg>
+				SimpleX Chat
+			</a>
+		</div>
+	</div>
 }

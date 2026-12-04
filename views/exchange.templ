@@ -13,992 +13,163 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-package views 
+package views
 
 import (
 	"fmt"
 	"strings"
 )
 
+// coinPageSendCoin picks a sensible "from" coin for a /swap/:coin page.
+func coinPageSendCoin(coin string) string {
+	if strings.EqualFold(coin, "btc") {
+		return "xmr"
+	}
+	return "btc"
+}
+
 templ CoinExchangeScreen(coin string, coinName string) {
-	@HeaderCustomTitle(fmt.Sprintf("Exchange %v (%v) at the best rate on the market", coinName, strings.ToUpper(coin)), fmt.Sprintf("https://cyphergoat.com/swap/%v", strings.ToLower(coin)), fmt.Sprintf("Swap %v (%v) at the best rate. Non-custodial and no account needed. Compare rates across 20+ exchange providers instantly on CypherGoat.", coinName, strings.ToUpper(coin)))
-	<style>
-.rgb-effect {
-    color: #e7eaef;
-    font-weight: 800;
-}
-
-@keyframes rgbAnimation {
-    0% { background-position: 0% 0%; }
-    50% { background-position: 100% 100%; }
-    100% { background-position: 0% 0%; }
-}
-
-html, body {
-    height: 100%;
-    margin: 0;
-    scroll-behavior: smooth;
-}
-
-body {
-    background-color: #0b0d14;
-    font-family: 'Inter', 'Segoe UI', 'Arial', sans-serif;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-}
-
-.main-content {
-    flex-grow: 1;
-}
-
-footer {
-    margin-top: auto;
-}
-
-.swap-form-section {
-    display: block;
-    width: 100%;
-}
-
-.container {
-    max-width: 700px;
-    height: auto;
-    margin: 0 auto;
-    padding: 1rem;
-    color: #f5f5f5;
-    align-items: center;
-}
-
-.container2 {
-    max-width:90%;
-    height: auto;
-    margin: 2rem auto;
-    padding: 1rem;
-    color: #f5f5f5;
-    align-items: center;
-}
-
-.container3 {
-    max-width:70%;
-    height: auto;
-    margin: 2rem auto;
-    padding: 1rem;
-    color: #f5f5f5;
-    align-items: center;
-}
-
-    .card {
-        background:
-            linear-gradient(180deg, rgba(255, 255, 255, 0.018), rgba(255, 255, 255, 0.008)),
-            #11151c;
-        border-radius: 22px;
-        padding: 2rem;
-        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
-        transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
-        border: 1px solid rgba(255, 255, 255, 0.06);
-    }
-
-    .card:hover {
-        box-shadow: 0 34px 86px rgba(0, 0, 0, 0.4);
-        border-color: rgba(255, 255, 255, 0.1);
-    }
-
-    .card h2 {
-        color: #ffffff;
-        font-size: 1.75rem;
-        margin-bottom: 1.5rem;
-        font-weight: 700;
-        text-align: center;
-    }
-
-    .input-group {
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        margin-bottom: 1.5rem;
-        flex-wrap: wrap;
-    }
-
-    .input-group .form-label {
-        color: #8a92a3;
-        font-weight: 600;
-        font-size: 0.72rem;
-        display: block;
-        margin-bottom: 0.55rem;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-    }
-
-    .form-input {
-        width: 150px;
-        padding: 0.95rem 1rem;
-        background-color: #0b0e13;
-        color: #f3f4f6;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 12px;
-        font-size: 1rem;
-        font-weight: 500;
-        transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-
-    .form-input:focus {
-        border-color: rgba(231, 234, 239, 0.24);
-        outline: none;
-        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
-    }
-
-    .form-input:focus-visible {
-        border-color: rgba(231, 234, 239, 0.24);
-        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
-    }
-
-    .searchable-dropdown {
-        position: relative;
-        flex: 1;
-    }
-    
-    .searchable-dropdown input {
-        width: 100%;
-        padding: 0.95rem 1rem;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 12px;
-        background-color: #0b0e13;
-        color: #f3f4f6;
-        font-size: 1rem;
-        font-weight: 500;
-        transition: border-color 0.2s ease, box-shadow 0.2s ease;
-        background-size: 20px 20px;
-        background-position: left 10px center;
-        background-repeat: no-repeat;
-        padding-left: 40px;
-    }
-
-    .searchable-dropdown input:focus {
-        border-color: rgba(231, 234, 239, 0.24);
-        outline: none;
-        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
-    }
-
-    .dropdown-options {
-        position: absolute;
-        top: calc(100% + 0.25rem);
-        left: 0;
-        width: 100%;
-        max-height: 300px;
-        overflow-y: auto;
-        background: #12161d;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 12px;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-        display: none;
-        z-index: 10;
-    }
-
-    .dropdown-options div {
-        padding: 0.75rem;
-        display: flex;
-        align-items: center;
-        color: #e0e0e0;
-        cursor: pointer;
-        font-size: 1rem;
-        transition: background 0.2s ease;
-    }
-
-    .dropdown-options div:hover {
-        background: rgba(255, 255, 255, 0.05);
-    }
-
-    .dropdown-options img {
-        width: 20px;
-        height: 20px;
-        margin-right: 0.75rem;
-    }
-
-    .btn-primary {
-        background: #e7eaef;
-        color: #11151c;
-        padding: 0.95rem 1rem;
-        border: none;
-        border-radius: 12px;
-        font-size: 1rem;
-        font-weight: 700;
-        cursor: pointer;
-        width: 100%;
-        transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
-        position: relative;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
-    }
-
-    .btn-primary:hover {
-        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.22);
-        background: #f3f5f7;
-        transform: translateY(-1px);
-    }
-
-    .btn-primary:focus {
-        outline: none;
-        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
-    }
-
-    .form-input.read-only {
-        background-color: rgba(26, 31, 46, 0.5);
-        color: #b0b0b0;
-        cursor: not-allowed;
-    }
-
-    .spinner {
-        border: 4px solid rgba(255, 255, 255, 0.08);
-        border-radius: 50%;
-        border-top: 4px solid #e7eaef;
-        width: 40px;
-        height: 40px;
-        animation: spin 0.8s linear infinite;
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        z-index: 9999;
-    }
-
-    @keyframes spin {
-        0% { transform: rotate(0deg); }
-        100% { transform: rotate(360deg); }
-    }
-
-    .spinner-hidden {
-        display: none;
-    }
-
-    input::-webkit-outer-spin-button,
-    input::-webkit-inner-spin-button {
-        -webkit-appearance: none;
-        margin: 0;
-    }
-
-    input[type=number] {
-        -moz-appearance: textfield;
-    }
-
-    .hidden {
-        display: none !important;
-    }
-
-    #error-message {
-        background-color: rgba(220, 53, 69, 0.9);
-        backdrop-filter: blur(5px);
-        border-left: 4px solid #dc3545;
-    }
-
-@media (max-width: 768px) {
-    .dropdown-options {
-        position: fixed;
-        top: 10%;
-                left: 50%;
-        width: 90%;
-        height: 80vh;
-        max-height: none;
-        overflow-y: scroll;
-        z-index: 100;
-        display: none;
-        transform: translateX(-50%);
-    }
-
-    .dropdown-options div {
-        font-size: 1.25rem;
-        padding: 1rem;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-    }
-
-    .input-group {
-        flex-direction: row;
-        justify-content: space-between;
-        gap: 0.75rem;
-    }
-
-    .input-group > div:first-child {
-        width: 30%;
-    }
-
-    .input-group > div:last-child {
-        width: 70%;
-    }
-
-    .form-input#amount,
-    .form-input#estimated-amount {
-        width: 100%;
-    }
-
-    .searchable-dropdown {
-        width: 100%;
-    }
-
-    .form-input#dropdown-search-send,
-    .form-input#dropdown-search-receive {
-        width: 100%;
-    }
-
-    .card {
-        padding: 1.5rem;
-    }
-}
-
-.coin-selection-modal {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(18, 21, 32, 0.95);
-    backdrop-filter: blur(5px);
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    padding-top: 5%;
-    z-index: 10000;
-}
-
-.modal-content {
-    background: #11151c;
-    padding: 2rem;
-    border-radius: 12px;
-    width: 90%;
-    max-width: 600px;
-    text-align: center;
-    max-height: 80vh;
-    overflow-y: auto;
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-}
-
-.modal-content input {
-    width: 100%;
-    padding: 0.75rem 1rem 0.75rem 2.5rem;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 12px;
-    background-color: #0b0e13;
-    background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>');
-    background-repeat: no-repeat;
-    background-position: 12px center;
-    color: #f3f4f6;
-    font-size: 1rem;
-    max-height: 90vh;
-    margin-bottom: 1rem;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.modal-content input:focus {
-    border-color: rgba(231, 234, 239, 0.24);
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
-}
-
-.modal-options {
-    max-height: 400px;
-    overflow-y: auto;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.modal-options div {
-    padding: 0.75rem;
-    display: flex;
-    align-items: center;
-    color: #e0e0e0;
-    cursor: pointer;
-    font-size: 1rem;
-    transition: background 0.2s ease;
-}
-
-.modal-options div:hover {
-    background: rgba(255, 255, 255, 0.05);
-}
-
-.modal-options img {
-    width: 20px;
-    height: 20px;
-    margin-right: 0.75rem;
-}
-
-.coin-header {
-    text-align: center;
-    margin-bottom: 2.5rem;
-    padding: 0 1rem;
-}
-
-.coin-header h1 {
-    font-size: clamp(1.75rem, 5vw, 2.5rem);
-    font-weight: 500;
-    background: linear-gradient(135deg, #ffffff, #ddd4bf 58%, #9098a8 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    margin-bottom: 1rem;
-    line-height: 1.2;
-    letter-spacing: -0.05em;
-}
-
-.coin-description {
-    max-width: 800px;
-    margin: 0 auto 2.5rem;
-    padding: 1.75rem;
-    background: rgba(255, 255, 255, 0.03);
-    border-radius: 18px;
-    text-align: left;
-    border: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.advantages {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 2rem;
-    margin: 2rem 0;
-}
-
-.advantage-card {
-    background:
-        linear-gradient(180deg, rgba(255, 255, 255, 0.018), rgba(255, 255, 255, 0.008)),
-        #11151c;
-    border-radius: 20px;
-    padding: 2rem;
-    text-align: center;
-    box-shadow: 0 22px 52px rgba(0, 0, 0, 0.26);
-    transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    position: relative;
-    overflow: hidden;
-}
-
-.advantage-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3px;
-    background: linear-gradient(90deg, #ddd4bf, #8f97a7);
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform 0.4s ease;
-}
-
-.advantage-card:hover {
-    transform: translateY(-10px);
-    box-shadow: 0 30px 64px rgba(0, 0, 0, 0.32);
-}
-
-.advantage-card:hover::before {
-    transform: scaleX(1);
-}
-
-.advantage-icon {
-    display: flex;
-    justify-content: center;
-    margin-bottom: 1.5rem;
-    height: 60px;
-    align-items: center;
-}
-
-.advantage-card h3 {
-    font-size: 1.4rem;
-    font-weight: 700;
-    margin-bottom: 1rem;
-    background: linear-gradient(90deg, #ffffff, #e0e0e0);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-}
-
-.advantage-card p {
-    font-size: 1.05rem;
-    line-height: 1.6;
-    color: #98a1b1;
-}
-
-@media (max-width: 768px) {
-    .advantages {
-        grid-template-columns: 1fr;
-        gap: 1.5rem;
-    }
-    
-    .advantage-card {
-        padding: 1.75rem;
-    }
-}
-
-.faq-section {
-    max-width: 900px;
-    margin: 0 auto;
-}
-
-.faq-card {
-    background: rgba(255, 255, 255, 0.03);
-    border-radius: 18px;
-    padding: 1.5rem;
-    transition: transform 0.2s ease, box-shadow 0.3s ease;
-    border: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.faq-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
-}
-
-@media (max-width: 768px) {
-    .container2 {
-        max-width: 100%;
-        padding: 1rem;
-    }
-    
-    .container3 {
-        max-width: 100%;
-        padding: 1rem;
-    }
-    
-    .coin-description {
-        padding: 1.25rem;
-        margin-bottom: 2rem;
-    }
-    
-    .advantages {
-        gap: 1rem;
-        margin: 1.5rem 0;
-    }
-    
-    .advantage-card {
-        padding: 1.25rem;
-    }
-    
-    .faq-card {
-        padding: 1.25rem;
-    }
-}
-    </style>
-	<div id="error-message" class="bg-red-500 text-white p-4 text-center hidden">
-		<p id="error-text"></p>
-	</div>
-	<div class="container2 mx-auto px-4 py-8">
-		<div class="coin-header">
-			<h1>Exchange { strings.ToUpper(coin) } at the Best Rate on the Market</h1>
-			<p class="text-xl text-gray-300">Get the best { coinName } exchange rates with low fees and no custody risk</p>
-		</div>
-		<div class="swap-form-section mt-4">
-			<div class="container">
-				<div class="card">
-					<h1 class="hidden">Swap { coinName }</h1>
-					<form id="swap-form" hx-get="/estimate" hx-target="#estimate-container" hx-swap="innerHTML">
-						<div class="input-group">
-							<div>
-								<label for="amount" class="form-label">Amount</label>
-								<input type="number" min="0" id="amount" name="amount" required step="any" class="form-input" autocomplete="off" placeholder="0.00"/>
-							</div>
-							<div class="searchable-dropdown">
-								<label class="form-label">Send Coin</label>
-								<input type="text" placeholder="Search coin to send..." id="dropdown-search-send" autocomplete="off"/>
-								<div class="dropdown-options" id="dropdown-options-send"></div>
-								<select id="crypto-send" name="coin1" required style="display: none;" autocomplete="off"></select>
-							</div>
-						</div>
-						<div class="input-group">
-							<div>
-								<label for="estimated-amount" class="form-label">Estimated</label>
-								<input type="text" id="estimated-amount" class="form-input read-only" placeholder="0.00" readonly/>
-							</div>
-							<div class="searchable-dropdown">
-								<label class="form-label">Receive Coin</label>
-								<input type="text" placeholder="Search coin to receive..." id="dropdown-search-receive" autocomplete="off"/>
-								<div class="dropdown-options" id="dropdown-options-receive"></div>
-								<select id="crypto-receive" name="coin2" required style="display: none;" autocomplete="off"></select>
-							</div>
-						</div>
-						<input type="hidden" id="network-send" name="network1"/>
-						<input type="hidden" id="network-receive" name="network2"/>
-						<button type="submit" class="btn-primary">Swap</button>
-					</form>
+	{{ ticker := strings.ToUpper(coin) }}
+	{{ receive, _ := findCoin(coin, "") }}
+	{{ sendTicker := coinPageSendCoin(coin) }}
+	@HeaderCustomTitle(fmt.Sprintf("Exchange %v (%v) at the best rate on the market", coinName, ticker), fmt.Sprintf("https://cyphergoat.com/swap/%v", strings.ToLower(coin)), fmt.Sprintf("Swap %v (%v) at the best rate. Non-custodial and no account needed. Compare rates across %s exchange providers instantly on CypherGoat.", coinName, ticker, PublicExchangeCount())) {
+		<style>
+		.coin-page {
+			padding-top: var(--cg-page-top);
+			padding-bottom: var(--cg-section-gap);
+		}
+
+		.coin-intro {
+			text-align: center;
+			margin-bottom: 1.5rem;
+		}
+
+		.coin-intro .cg-display {
+			font-size: clamp(2rem, 4.2vw, 3.25rem);
+			text-wrap: balance;
+		}
+
+		.coin-intro .cg-lede {
+			max-width: 34rem;
+			margin: 0 auto;
+		}
+
+		.coin-section {
+			margin-top: var(--cg-section-gap);
+		}
+
+		.coin-section h2 {
+			margin: 0 0 1.5rem;
+			color: #ffffff;
+			font-size: clamp(1.5rem, 2.6vw, 2rem);
+			font-weight: 600;
+			letter-spacing: -0.025em;
+			text-align: center;
+		}
+
+		.coin-cards {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 1rem;
+		}
+
+		.coin-faq {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 1rem;
+		}
+
+		.coin-card {
+			padding: 1.5rem;
+			border-radius: var(--cg-radius-lg);
+			border: 1px solid var(--cg-border);
+			background: var(--cg-surface);
+		}
+
+		.coin-card svg {
+			width: 28px;
+			height: 28px;
+			margin-bottom: 0.9rem;
+			color: var(--cg-text-secondary);
+		}
+
+		.coin-card h3 {
+			margin: 0 0 0.5rem;
+			color: var(--cg-text);
+			font-size: var(--cg-text-lg);
+			font-weight: 600;
+		}
+
+		.coin-card p {
+			margin: 0;
+			color: var(--cg-text-muted);
+			font-size: var(--cg-text-base);
+			line-height: 1.65;
+		}
+
+		body.results-active .hide-on-swap {
+			display: none !important;
+		}
+
+		@media (max-width: 860px) {
+			.coin-cards,
+			.coin-faq {
+				grid-template-columns: 1fr;
+			}
+		}
+		</style>
+		<div class="cg-shell coin-page">
+			<div class="swap-layout swap-layout--centered">
+				<div class="swap-layout__intro coin-intro">
+					<h1 class="cg-display">Exchange { ticker } at the best rate on the market</h1>
+					<p class="cg-lede">Compare live { coinName } rates from { PublicExchangeCount() } exchanges. No account, and CypherGoat never holds your funds.</p>
 				</div>
+				@SwapWidget(sendTicker, sendTicker, receive.Ticker, receive.Network, "")
 			</div>
-			<div id="loading-spinner" class="spinner spinner-hidden"></div>
-			<div id="error-message" class="hidden">
-				<p id="error-text"></p>
-			</div>
-			<div id="estimate-container"></div>
-		</div>
-		<div class="container3 mx-auto my-12">
-			<h2 class="text-2xl font-bold mb-8 text-center">Why Choose Our { strings.ToUpper(coin) } Exchange</h2>
-			<div class="advantages">
-				<div class="advantage-card">
-					<div class="advantage-icon">
-						<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="url(#bolt-gradient)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-							<defs>
-								<linearGradient id="bolt-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-									<stop offset="0%" stop-color="#f4efe2"></stop>
-									<stop offset="100%" stop-color="#9098a8"></stop>
-								</linearGradient>
-							</defs>
-							<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
-						</svg>
+			<section class="coin-section hide-on-swap" aria-labelledby="why-coin">
+				<h2 id="why-coin">Why swap { ticker } with CypherGoat</h2>
+				<div class="coin-cards">
+					<div class="coin-card">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
+						<h3>Fast { ticker } swaps</h3>
+						<p>Exchange { ticker } without sign-ups or waiting periods. Most swaps complete in minutes once your deposit confirms.</p>
 					</div>
-					<h3 class="text-xl font-bold mb-3">Instant { strings.ToUpper(coin) } Swap</h3>
-					<p class="text-gray-300">Exchange { strings.ToUpper(coin) } quickly with no waiting periods or complex verification processes. Get your assets in minutes.</p>
-				</div>
-				<div class="advantage-card">
-					<div class="advantage-icon">
-						<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="url(#rate-gradient)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-							<defs>
-								<linearGradient id="rate-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-									<stop offset="0%" stop-color="#f4efe2"></stop>
-									<stop offset="100%" stop-color="#9098a8"></stop>
-								</linearGradient>
-							</defs>
-							<circle cx="12" cy="12" r="10"></circle>
-							<path d="M16 8h-6.5a2.5 2.5 0 0 0 0 5h3a2.5 2.5 0 0 1 0 5H6"></path>
-							<line x1="12" y1="6" x2="12" y2="8"></line>
-							<line x1="12" y1="16" x2="12" y2="18"></line>
-						</svg>
+					<div class="coin-card">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M16 8h-6.5a2.5 2.5 0 0 0 0 5h3a2.5 2.5 0 0 1 0 5H6"></path><line x1="12" y1="6" x2="12" y2="8"></line><line x1="12" y1="16" x2="12" y2="18"></line></svg>
+						<h3>Best { ticker } rates</h3>
+						<p>Every partner is quoted live and side by side, so you can see exactly how much better the best rate is.</p>
 					</div>
-					<h3 class="text-xl font-bold mb-3">Best { strings.ToUpper(coin) } Rates</h3>
-					<p class="text-gray-300">Our algorithm compares rates across major exchanges in real-time to ensure you always get the most competitive { strings.ToUpper(coin) } exchange rate.</p>
-				</div>
-				<div class="advantage-card">
-					<div class="advantage-icon">
-						<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="url(#shield-gradient)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-							<defs>
-								<linearGradient id="shield-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-									<stop offset="0%" stop-color="#f4efe2"></stop>
-									<stop offset="100%" stop-color="#9098a8"></stop>
-								</linearGradient>
-							</defs>
-							<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-							<path d="M9 12l2 2 4-4"></path>
-						</svg>
+					<div class="coin-card">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><path d="M9 12l2 2 4-4"></path></svg>
+						<h3>No account required</h3>
+						<p>Exchange { coinName } ({ ticker }) without creating an account. Each exchange's ID-check policy is shown on every quote.</p>
 					</div>
-					<h3 class="text-xl font-bold mb-3">No Account Required</h3>
-					<p class="text-gray-300">Exchange { coinName } ({ strings.ToUpper(coin) }) privately without identity verification. Your financial privacy matters to us.</p>
 				</div>
-			</div>
+			</section>
+			<section class="coin-section hide-on-swap" aria-labelledby="coin-faq">
+				<h2 id="coin-faq">Frequently asked questions</h2>
+				<div class="coin-faq">
+					<div class="coin-card">
+						<h3>How long does a { ticker } swap take?</h3>
+						<p>Most { ticker } swaps are completed within 10–30 minutes, depending on network confirmation times and exchange processing.</p>
+					</div>
+					<div class="coin-card">
+						<h3>Is there a minimum amount to exchange?</h3>
+						<p>Yes. Minimums are set by each exchange and are usually around $5 worth of crypto. If your amount is too small, the quote list will tell you.</p>
+					</div>
+					<div class="coin-card">
+						<h3>Are there any hidden fees?</h3>
+						<p>No. CypherGoat adds no fee. The rate you see includes the exchange's fee; you only pay the network fee for your deposit.</p>
+					</div>
+					<div class="coin-card">
+						<h3>Is KYC required for { ticker } swaps?</h3>
+						<p>Verification requirements are set by each provider, not by CypherGoat. We display each provider's stated verification policy so you know who you are transacting with before you commit.</p>
+					</div>
+				</div>
+			</section>
 		</div>
-		<div class="faq-section mt-12 mb-16">
-			<h2 class="text-2xl font-bold mb-6 text-center">Frequently Asked Questions</h2>
-			<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-				<div class="faq-card">
-					<h3 class="text-lg font-semibold mb-2">How long does a { strings.ToUpper(coin) } swap take?</h3>
-					<p class="text-gray-300">Most { strings.ToUpper(coin) } swaps are completed within 10-30 minutes, depending on network confirmation times and exchange processing.</p>
-				</div>
-				<div class="faq-card">
-					<h3 class="text-lg font-semibold mb-2">Is there a minimum amount to exchange?</h3>
-					<p class="text-gray-300">Yes, the minimum amount to exchange is approximately $5 worth of any cryptocurrency.</p>
-				</div>
-				<div class="faq-card">
-					<h3 class="text-lg font-semibold mb-2">Are there any hidden fees?</h3>
-					<p class="text-gray-300">No hidden fees. The rate you see includes all exchange fees. You'll only pay network transaction fees which vary by blockchain.</p>
-				</div>
-				<div class="faq-card">
-					<h3 class="text-lg font-semibold mb-2">Is KYC required for { strings.ToUpper(coin) } swaps?</h3>
-					<p class="text-gray-300">Verification requirements are set by each provider, not by CypherGoat. We display each provider's stated verification level so you know who you are transacting with before you commit.</p>
-				</div>
-			</div>
+		<div class="hide-on-swap">
+			@Footer()
 		</div>
-	</div>
-	<div id="coin-selection-modal" class="coin-selection-modal hidden">
-		<div class="modal-content">
-			<div class="flex justify-between items-center mb-4">
-				<h3 class="text-xl font-bold">Select Coin</h3>
-				<button id="close-modal" class="text-gray-400 hover:text-white">&times;</button>
-			</div>
-			<input type="text" id="modal-search" placeholder="Search coin..." onkeyup="filterModalOptions()" autocomplete="off"/>
-			<div id="modal-options" class="modal-options"></div>
-		</div>
-	</div>
-	<script>
-
-
-document.addEventListener('DOMContentLoaded', function() {
-    const selectElementSend = document.getElementById('crypto-send');
-    const selectElementReceive = document.getElementById('crypto-receive');
-    
-    function filterModalOptions() {
-        const filter = document.getElementById('modal-search').value.toLowerCase();
-        const options = document.getElementById('modal-options').getElementsByTagName('div');
-        let found = false;
-
-        Array.from(options).forEach(option => {
-            const optionText = option.dataset.text.toLowerCase();
-            option.style.display = optionText.includes(filter) ? 'flex' : 'none';
-            found = found || option.style.display === 'flex';
-        });
-    }
-    
-    window.filterModalOptions = filterModalOptions;
-
-    function updateNetworkFields(type, network) {
-        if (type === 'send') {
-            document.getElementById('network-send').value = network;
-        } else if (type === 'receive') {
-            document.getElementById('network-receive').value = network;
-        }
-    }
-
-    function closeAllDropdowns() {
-        document.getElementById('dropdown-options-send').style.display = 'none';
-        document.getElementById('dropdown-options-receive').style.display = 'none';
-    }
-
-    function handleClickOutside(event) {
-        const target = event.target;
-        const isClickInsideSend = document.getElementById('dropdown-search-send').contains(target) ||
-            document.getElementById('dropdown-options-send').contains(target);
-        const isClickInsideReceive = document.getElementById('dropdown-search-receive').contains(target) ||
-            document.getElementById('dropdown-options-receive').contains(target);
-
-        if (!isClickInsideSend) {
-            document.getElementById('dropdown-options-send').style.display = 'none';
-        }
-
-        if (!isClickInsideReceive) {
-            document.getElementById('dropdown-options-receive').style.display = 'none';
-        }
-    }
-
-    document.addEventListener('click', handleClickOutside);
-
-    document.addEventListener('htmx:beforeRequest', function() {
-        document.getElementById('loading-spinner').classList.remove('spinner-hidden');
-        const errorMessage = document.getElementById('error-message');
-        if (errorMessage) {
-            errorMessage.classList.add('hidden');
-        }
-    });
-
-   document.addEventListener('htmx:afterSwap', function() {
-    document.getElementById('loading-spinner').classList.add('spinner-hidden');
-    document.querySelectorAll('.hide-on-swap').forEach(element => {
-        element.classList.add('hidden');
-    });
-    document.getElementById('faq-section').classList.add('hidden');
-    
-    updateEstimatedAmountFromFirstCard();
-    
-   document.addEventListener('DOMContentLoaded', function() {
-    document.addEventListener('click', function(event) {
-        if (event.target && (event.target.id === 'sort-rate' || event.target.id === 'sort-kyc')) {
-            setTimeout(function() {
-                document.dispatchEvent(new CustomEvent('estimatesSorted'));
-            }, 50);
-        }
-    });
-});
-});
-
-
-document.addEventListener('DOMContentLoaded', function() {
-    const estimateContainer = document.getElementById('estimate-container');
-    if (estimateContainer) {
-        const observer = new MutationObserver(function() {
-            setTimeout(updateEstimatedAmountFromFirstCard, 50);
-        });
-        
-        observer.observe(estimateContainer, {
-            childList: true,
-            subtree: true
-        });
-    }
-});
-
-document.addEventListener('estimatesSorted', function() {
-    updateEstimatedAmountFromFirstCard();
-});
-
-function updateEstimatedAmountFromFirstCard() {
-    const estimateForms = document.querySelectorAll('.estimate-form');
-    
-    if (estimateForms && estimateForms.length > 0) {
-        const firstForm = estimateForms[0];
-        const amountElement = firstForm.querySelector('.amount-highlight');
-        
-        if (amountElement) {
-            const estimatedAmount = amountElement.textContent.trim();
-            const estimatedField = document.getElementById('estimated-amount');
-            
-            if (estimatedField) {
-                estimatedField.value = estimatedAmount;
-                estimatedField.dispatchEvent(new Event('change', { bubbles: true }));
-                
-                const currentValue = estimatedAmount;
-                setTimeout(function() {
-                    if (estimatedField.value !== currentValue) {
-                        estimatedField.value = currentValue;
-                    }
-                }, 100);
-            }
-        }
-    }
-}
-
-    document.addEventListener('htmx:responseError', function(event) {
-        document.getElementById('loading-spinner').classList.add('spinner-hidden');
-        const errorMessage = document.getElementById('error-message');
-        const errorText = document.getElementById('error-text');
-        
-        if (errorMessage && errorText && event.detail.xhr.status === 500 || event.detail.xhr.status === 403 || event.detail.xhr.status === 429) {
-            const errText = event.detail.xhr.responseText || 'An internal server error occurred.';
-            errorText.innerHTML = errText;
-            errorMessage.classList.remove('hidden');
-        }
-    });
-
-    const modal = document.getElementById('coin-selection-modal');
-    const modalSearch = document.getElementById('modal-search');
-    const modalOptions = document.getElementById('modal-options');
-    let currentSelectElement = null;
-
-    function openModal(selectElement) {
-        currentSelectElement = selectElement;
-        modal.classList.remove('hidden');
-        modalSearch.value = '';
-        filterModalOptions();
-        setTimeout(() => modalSearch.focus(), 0);
-    }
-
-    function closeModal() {
-        modal.classList.add('hidden');
-    }
-
-    function createModalOptions(jsonData) {
-        modalOptions.innerHTML = '';
-
-        jsonData.forEach(item => {
-            const displayText = item.network ? `${item.name} (${item.network.toUpperCase()})` : `${item.name}`;
-            const displayTextWithTicker = `${displayText} (${item.ticker})`;
-
-            const iconUrl = item.icon.startsWith('/') ? item.icon : `/${item.icon.replace(/^static\//, 'static/')}`;
-            
-            const optionDiv = document.createElement('div');
-            optionDiv.innerHTML = `<img src="${iconUrl}" alt="${item.name} icon"> ${displayText}`;
-            optionDiv.dataset.ticker = item.ticker;
-            optionDiv.dataset.network = item.network;
-            optionDiv.dataset.text = displayTextWithTicker;
-
-            optionDiv.onclick = () => {
-                currentSelectElement.value = item.ticker;
-                const inputField = document.querySelector(`#dropdown-search-${currentSelectElement.id.split('-')[1]}`);
-                inputField.value = displayText;
-                inputField.style.backgroundImage = `url(${iconUrl})`;
-                inputField.style.backgroundRepeat = 'no-repeat';
-                inputField.style.backgroundPosition = 'left 10px center';
-                inputField.style.paddingLeft = '40px';
-
-                const selectElement = document.getElementById(`crypto-${currentSelectElement.id.split('-')[1]}`);
-                selectElement.innerHTML = `<option value="${item.ticker}" selected>${displayText}</option>`;
-                selectElement.classList.add('hidden');
-
-                closeModal();
-                updateNetworkFields(currentSelectElement.id.split('-')[1], item.network);
-            };
-
-            modalOptions.appendChild(optionDiv);
-        });
-
-        setDefaultCoins(jsonData);
-    }
-
-function setDefaultCoins(jsonData) {
-    const defaultSendCoin = 'btc';
-    
-    const coinFromUrl = document.querySelector('h1').textContent.split(' ')[1].toLowerCase();
-    
-    const sendCoin = jsonData.find(item => item.ticker.toLowerCase() === defaultSendCoin);
-    const receiveCoin = jsonData.find(item => item.ticker.toLowerCase() === coinFromUrl);
-    
-    if (sendCoin) {
-        const sendDisplayText = sendCoin.network ? 
-            `${sendCoin.name} (${sendCoin.network.toUpperCase()})` : 
-            `${sendCoin.name}`;
-        
-        const sendIconUrl = sendCoin.icon.startsWith('/') ? sendCoin.icon : `/${sendCoin.icon.replace(/^static\//, 'static/')}`;
-            
-        const selectSend = document.getElementById('crypto-send');
-        selectSend.value = sendCoin.ticker;
-        
-        let option = selectSend.querySelector(`option[value="${sendCoin.ticker}"]`);
-        if (!option) {
-            option = document.createElement('option');
-            option.value = sendCoin.ticker;
-            option.textContent = sendDisplayText;
-            option.selected = true;
-            selectSend.appendChild(option);
-        } else {
-            option.selected = true;
-        }
-            
-        const sendInputField = document.getElementById('dropdown-search-send');
-        sendInputField.value = sendDisplayText;
-        sendInputField.style.backgroundImage = `url(${sendIconUrl})`;
-        sendInputField.style.backgroundRepeat = 'no-repeat';
-        sendInputField.style.backgroundPosition = 'left 10px center';
-        sendInputField.style.paddingLeft = '40px';
-        updateNetworkFields('send', sendCoin.network);
-    }
-    
-    if (receiveCoin) {
-        const receiveDisplayText = receiveCoin.network ? 
-            `${receiveCoin.name} (${receiveCoin.network.toUpperCase()})` : 
-            `${receiveCoin.name}`;
-        
-        const receiveIconUrl = receiveCoin.icon.startsWith('/') ? receiveCoin.icon : `/${receiveCoin.icon.replace(/^static\//, 'static/')}`;
-            
-        const selectReceive = document.getElementById('crypto-receive');
-        selectReceive.value = receiveCoin.ticker;
-        
-        let option = selectReceive.querySelector(`option[value="${receiveCoin.ticker}"]`);
-        if (!option) {
-            option = document.createElement('option');
-            option.value = receiveCoin.ticker;
-            option.textContent = receiveDisplayText;
-            option.selected = true;
-            selectReceive.appendChild(option);
-        } else {
-            option.selected = true;
-        }
-            
-        const receiveInputField = document.getElementById('dropdown-search-receive');
-        receiveInputField.value = receiveDisplayText;
-        receiveInputField.style.backgroundImage = `url(${receiveIconUrl})`;
-        receiveInputField.style.backgroundRepeat = 'no-repeat';
-        receiveInputField.style.backgroundPosition = 'left 10px center';
-        receiveInputField.style.paddingLeft = '40px';
-        updateNetworkFields('receive', receiveCoin.network);
-    }
-}
-
-async function loadCoins() {
-    try {
-        const response = await fetch('/static/coins.json?v=20260608');
-        const jsonData = await response.json();
-        createModalOptions(jsonData);
-    } catch (error) {
-        console.error('Error loading coins:', error);
-    }
-}
-
-    loadCoins();
-
-    document.getElementById('dropdown-search-send').addEventListener('click', () => openModal(document.getElementById('crypto-send')));
-    document.getElementById('dropdown-search-receive').addEventListener('click', () => openModal(document.getElementById('crypto-receive')));
-
-    modalSearch.addEventListener('keyup', filterModalOptions);
-
-    modal.addEventListener('click', (event) => {
-        if (event.target === modal) {
-            closeModal();
-        }
-    });
-
-    document.getElementById('swap-form').addEventListener('submit', function() {
-        document.getElementById('crypto-send').classList.remove('hidden');
-        document.getElementById('crypto-receive').classList.remove('hidden');
-    });
-
-    document.getElementById('dropdown-search-send').setAttribute('readonly', true);
-    document.getElementById('dropdown-search-receive').setAttribute('readonly', true);
-});
-</script>
-	@Footer()
+	}
 }

@@ -17,20 +17,20 @@ package views
 
 templ NotFoundPage() {
     <!DOCTYPE html>
-    <html lang="en">
+    <html lang={ langCode(ctx) }>
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>404 Not Found</title>
-        <link href="/static/tailwind.css" rel="stylesheet">
-        <link href="/static/styles.css" rel="stylesheet">
+        <title>{ t(ctx, "404.title") }</title>
+        <link href={ assetURL("/static/tailwind.css") } rel="stylesheet"/>
+        <link href={ assetURL("/static/styles.css") } rel="stylesheet"/>
         <style>
             body {
                 background:
                     radial-gradient(circle at top, rgba(255, 255, 255, 0.05), transparent 30%),
                     #0b0d14;
                 color: #e0e0e0;
-                font-family: 'Inter', 'Segoe UI', 'Arial', sans-serif;
+                font-family: var(--cg-font);
                 display: flex;
                 justify-content: center;
                 align-items: center;
@@ -87,8 +87,8 @@ templ NotFoundPage() {
         <div class="container">
             <img src="/static/icons/cg-notext.svg" class="cute-image text-center">
             <h1>404</h1>
-            <p>Oops! The page you're looking for doesn't exist.</p>
-            <a href="/">Go Home</a>
+            <p>{ t(ctx, "404.text") }</p>
+            <a href={ templ.SafeURL(l(ctx, "/")) }>{ t(ctx, "404.home") }</a>
         </div>
     </body>
     </html>

@@ -14,283 +14,214 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 package views
-templ Footer(){
-    <style>
-    footer {
-        background:
-            linear-gradient(180deg, rgba(255, 255, 255, 0.015), rgba(255, 255, 255, 0)),
-            #0d1016;
-        color: #9ca3af;
-        padding: 4rem 0 1.75rem;
-        border-top: 1px solid rgba(255, 255, 255, 0.06);
+
+templ Footer() {
+	<style>
+    .site-footer {
         margin-top: 4rem;
+        padding: 3.5rem 0 1.75rem;
+        border-top: 1px solid var(--cg-border);
+        background: #0d1016;
+        color: var(--cg-text-muted);
     }
 
-    .footer-container {
+    .footer-grid {
+        display: grid;
+        grid-template-columns: minmax(220px, 1.3fr) repeat(4, minmax(140px, 1fr));
+        gap: 2rem;
         max-width: var(--cg-shell);
         margin: 0 auto;
-        display: grid;
-        grid-template-columns: minmax(240px, 1.15fr) repeat(3, minmax(180px, 1fr));
-        gap: 2rem;
         padding: 0 var(--cg-gutter);
     }
 
     .footer-brand {
-        padding-right: 2rem;
-    }
-
-    .footer-brand-mark {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 3rem;
-        height: 3rem;
-        border-radius: 14px;
-        margin-bottom: 1rem;
-        background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.018));
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-    }
-
-    .footer-brand-mark img {
-        width: 1.75rem;
-        height: 1.75rem;
-    }
-
-    .footer-brand-title {
-        margin: 0;
-        color: #f7f8fb;
-        font-size: 1.35rem;
-        font-weight: 600;
-        letter-spacing: -0.03em;
-    }
-
-    .footer-section h4 {
-        margin-bottom: 1rem;
-        font-size: 0.68rem;
-        font-weight: 600;
-        color: #737b89;
-        text-transform: uppercase;
-        letter-spacing: 0.16em;
-    }
-
-    .footer-links, .social-icons {
         display: flex;
         flex-direction: column;
-        gap: 0.8rem;
+        gap: 0.75rem;
     }
 
-    .footer-links a, .social-icons a {
-        color: #949cab;
-        text-decoration: none;
-        transition: color 0.15s ease;
-        display: flex;
+    .footer-brand a {
+        display: inline-flex;
         align-items: center;
-        gap: 0.7rem;
-        font-size: 0.9rem;
-        padding: 0.1rem 0;
+        gap: 0.65rem;
+        color: #ffffff;
+        font-size: var(--cg-text-lg);
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        text-decoration: none;
     }
 
-    .footer-links a:hover, .social-icons a:hover {
-        color: #f5f7fb;
+    .footer-brand img {
+        width: 32px;
+        height: 32px;
     }
-    
-    .footer-links a i, .social-icons a i {
-        color: #7b8597;
-        font-size: 0.92rem;
+
+    .footer-brand p {
+        max-width: 18rem;
+        margin: 0;
+        color: var(--cg-text-faint);
+        font-size: var(--cg-text-sm);
+        line-height: 1.6;
+    }
+
+    .footer-social {
+        display: flex;
+        gap: 0.4rem;
+    }
+
+    .footer-social a {
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border-radius: var(--cg-radius);
+        border: 1px solid var(--cg-border);
+        color: var(--cg-text-muted);
+        transition: color var(--cg-dur-fast) ease, border-color var(--cg-dur-fast) ease;
+    }
+
+    .footer-social a:hover {
+        color: #ffffff;
+        border-color: var(--cg-border-strong);
+    }
+
+    .footer-social svg {
         width: 18px;
-        text-align: center;
+        height: 18px;
     }
 
-    .footer-divider {
-        border-top: 1px solid rgba(255, 255, 255, 0.06);
-        margin: 2rem auto 1.25rem;
-        width: calc(100% - 4rem);
+    .footer-col h2 {
+        margin: 0 0 0.85rem;
+        color: var(--cg-text);
+        font-size: var(--cg-text-sm);
+        font-weight: 600;
+    }
+
+    .footer-col ul {
+        display: grid;
+        gap: 0.15rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .footer-col a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 32px;
+        color: var(--cg-text-muted);
+        font-size: var(--cg-text-sm);
+        text-decoration: none;
+        transition: color var(--cg-dur-fast) ease;
+    }
+
+    .footer-col a:hover {
+        color: #ffffff;
     }
 
     .footer-bottom {
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
-        align-items: center;
-        padding: 0 var(--cg-gutter);
+        gap: 0.75rem;
         max-width: var(--cg-shell);
-        margin: 0 auto;
-    }
-    
-    .footer-bottom p {
-        font-size: 0.875rem;
-        color: #737b89;
-    }
-    
-    .built-with {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        color: #737b89;
-        font-size: 0.875rem;
-    }
-    
-    .built-with a {
-        color: #d7dde6;
-        text-decoration: none;
-        transition: color 0.2s;
-    }
-    
-    .built-with a:hover {
-        color: #f5f7fb;
+        margin: 2.5rem auto 0;
+        padding: 1.25rem var(--cg-gutter) 0;
+        border-top: 1px solid var(--cg-border);
+        color: var(--cg-text-faint);
+        font-size: var(--cg-text-xs);
     }
 
-    @media (max-width: 960px) {
-        .footer-container {
-            grid-template-columns: 1fr 1fr;
+    .footer-bottom a {
+        color: var(--cg-text-muted);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    @media (max-width: 1023px) {
+        .footer-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
         }
 
         .footer-brand {
             grid-column: 1 / -1;
-            padding-right: 0;
         }
     }
-
-    @media (max-width: 768px) {
-        .footer-container {
-            gap: 2rem;
-            padding: 0 var(--cg-gutter);
-            grid-template-columns: 1fr;
-        }
-        
-        .footer-bottom {
-            flex-direction: column;
-            gap: 1rem;
-            text-align: center;
-            padding: 0 var(--cg-gutter);
-        }
-
-        .footer-divider {
-            width: calc(100% - 2rem);
-        }
-    }
-    </style>
-
-    <footer>
-        <div class="footer-container">
-            <div class="footer-brand">
-                <span class="footer-brand-mark">
-                    <img src="/static/icons/cg-notext.svg" alt="CypherGoat">
-                </span>
-                <p class="footer-brand-title">CypherGoat</p>
-            </div>
-
-            <div class="footer-section">
-                <h4>CypherGoat</h4>
-                <div class="footer-links">
-                    <a href="/about">
-                        <i class="fas fa-info-circle"></i> About Us
-                    </a>
-                    <a href="/careers">
-                        <i class="fas fa-briefcase"></i> Careers
-                    </a>
-                    <a href="/blog">
-                        <i class="fas fa-newspaper"></i> Blog
-                    </a>
-                    <a href="/guides">
-                        <i class="fas fa-book-open"></i> Guides
-                    </a>
-                    <a href="https://pro.cyphergoat.com" target="_blank">
-                        <i class="fas fa-crown"></i> CypherGoat Pro
-                    </a>
-                    <a href="/affiliate">
-                        <i class="fas fa-handshake"></i> Affiliate Program
-                    </a>
-                    <a href="/affiliate/login">
-                        <i class="fas fa-sign-in-alt"></i> Affiliate Login
-                    </a>
-                    <a href="/transparency">
-                        <i class="fas fa-shield-alt"></i> Transparency
-                    </a>
-                    <a href="https://status.cyphergoat.com" target="_blank">
-                        <i class="fas fa-heartbeat"></i> Status
-                    </a>
-                    <a href="https://merch.cyphergoat.com" target="_blank">
-                        <i class="fas fa-tshirt"></i> Merch
-                    </a>
-                </div>
-            </div>
-
-            <div class="footer-section">
-                <h4>Resources</h4>
-                <div class="footer-links">
-                    <a href="/saferoute">
-                        <i class="fas fa-route"></i> SafeRoute
-                    </a>
-                    <a href="https://cyphergoat.com/exchanges">
-                        <i class="fas fa-exchange-alt"></i> Partnered Exchanges
-                    </a>
-                    <a href="http://cyphergmw4huw7jzhat3misfm5jj2m4nvafockqbj7i5rrlec6mobdid.onion/">
-                        <i class="fa-solid fa-shield"></i> Tor Site
-                    </a>
-                    <a href="https://cyphergoat.com/contact">
-                        <i class="fas fa-envelope"></i> Contact Support
-                    </a>
-                    <a href="https://developer.cyphergoat.com" target="_blank">
-                        <i class="fas fa-code"></i> Developer Portal
-                    </a>
-                    <a href="https://api.cyphergoat.com" target="_blank">
-                        <i class="fas fa-external-link-alt"></i> API Documentation
-                    </a>
-                    <a href="https://cyphergoat.com/this-week-in-monero">
-                        <i class="fas fa-newspaper"></i> This Week In Monero
-                    </a>
-                    <a href="/mcp">
-                        <i class="fas fa-plug"></i> MCP Server
-                    </a>
-                </div>
-            </div>
-
-            <div class="footer-section">
-                <h4>Legal</h4>
-                <div class="footer-links">
-                    <a href="https://cyphergoat.com/terms">
-                        <i class="fas fa-file-contract"></i> Terms of Service
-                    </a>
-                    <a href="https://cyphergoat.com/privacy">
-                        <i class="fas fa-lock"></i> Privacy Policy
-                    </a>
-                    <a href="https://cyphergoat.com/aml-policy">
-                        <i class="fas fa-balance-scale"></i> Compliance &amp; AML
-                    </a>
-                    <a href="https://cyphergoat.com/cyphergoat-shield">
-                        <i class="fas fa-lock"></i> CypherGoat Shield
-                    </a>
-                </div>
-            </div>
-
-            <div class="footer-section">
-                <h4>Connect With Us</h4>
-                <div class="social-icons">
-                    <a href="https://github.com/cyphergoat" target="_blank">
-                        <i class="fab fa-github"></i> GitHub
-                    </a>
-                    <a href="https://x.com/cyphergoatcom" target="_blank">
-                        <i class="fab fa-twitter"></i> Twitter
-                    </a>
-                    <a href="https://t.me/cyphergoat" target="_blank">
-                        <i class="fab fa-telegram"></i> Telegram Channel
-                    </a>
-                    <a href="/simplex-bot">
-                        <i class="fas fa-comment-dots"></i> SimpleX Bot
-                    </a>
-                </div>
-            </div>
-        </div>
-        
-        <div class="footer-divider"></div>
-        
-        <div class="footer-bottom">
-            <p>&copy; 2026 CypherGoat. All Rights Reserved.</p>
-            <div class="built-with">
-               Proudly open-source on<a href="https://github.com/cyphergoat" target="_blank">GitHub</a>
-            </div>
-        </div>
-    </footer>
+	</style>
+	<footer class="site-footer">
+		<div class="footer-grid">
+			<div class="footer-brand">
+				<a href={ templ.SafeURL(l(ctx, "/")) }>
+					<img src="/static/icons/cg-notext.svg" alt="" width="32" height="32"/>
+					CypherGoat
+				</a>
+				<p>{ tf(ctx, "footer.brand", PublicExchangeCount()) }</p>
+				<div class="footer-social">
+					<a href="https://github.com/cyphergoat" target="_blank" rel="noopener" aria-label="CypherGoat on GitHub">
+						<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"></path></svg>
+					</a>
+					<a href="https://x.com/cyphergoatcom" target="_blank" rel="noopener" aria-label="CypherGoat on X">
+						<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M12.6.75h2.454l-5.36 6.142L16 15.25h-4.937l-3.867-5.07-4.425 5.07H.316l5.733-6.57L0 .75h5.063l3.495 4.633L12.601.75Zm-.86 13.028h1.36L4.323 2.145H2.865l8.875 11.633Z"></path></svg>
+					</a>
+					<a href="https://t.me/cyphergoat" target="_blank" rel="noopener" aria-label="CypherGoat on Telegram">
+						<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0zM8.287 5.906c-.778.324-2.334.994-4.666 2.01-.378.15-.577.298-.595.442-.03.243.275.339.69.47l.175.055c.408.133.958.288 1.243.294.26.006.549-.1.868-.32 2.179-1.471 3.304-2.214 3.374-2.23.05-.012.12-.026.166.016.047.041.042.12.037.141-.03.129-1.227 1.241-1.846 1.817-.193.18-.33.307-.358.336a8.154 8.154 0 0 1-.188.186c-.38.366-.664.64.015 1.088.327.216.589.393.85.571.284.194.568.387.936.629.093.06.183.125.27.187.331.236.63.448.997.414.214-.02.435-.22.547-.82.265-1.417.786-4.486.906-5.751a1.426 1.426 0 0 0-.013-.315.337.337 0 0 0-.114-.217.526.526 0 0 0-.31-.093c-.3.005-.763.166-2.984 1.09z"></path></svg>
+					</a>
+					<a href={ templ.SafeURL(l(ctx, "/simplex-bot")) } aria-label="CypherGoat SimpleX bot">
+						<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2v-7Z" stroke-linejoin="round"></path></svg>
+					</a>
+				</div>
+			</div>
+			<nav class="footer-col" aria-labelledby="footer-product">
+				<h2 id="footer-product">{ t(ctx, "footer.product") }</h2>
+				<ul>
+					<li><a href={ templ.SafeURL(l(ctx, "/")) }>{ t(ctx, "nav.swap") }</a></li>
+					<li><a href={ templ.SafeURL(l(ctx, "/track")) }>{ t(ctx, "footer.track") }</a></li>
+					<li><a href={ templ.SafeURL(l(ctx, "/exchanges")) }>{ t(ctx, "footer.partners") }</a></li>
+					<li><a href={ templ.SafeURL(l(ctx, "/saferoute")) }>SafeRoute</a></li>
+					<li><a href="https://swapview.net" target="_blank" rel="noopener">SwapView</a></li>
+					<li><a href="https://pro.cyphergoat.com" target="_blank" rel="noopener">CypherGoat Pro</a></li>
+					<li><a href={ templ.SafeURL(l(ctx, "/mcp")) }>{ t(ctx, "footer.mcp") }</a></li>
+					<li><a href="https://developer.cyphergoat.com" target="_blank" rel="noopener">{ t(ctx, "footer.devportal") }</a></li>
+					<li><a href="https://api.cyphergoat.com" target="_blank" rel="noopener">{ t(ctx, "footer.apidocs") }</a></li>
+				</ul>
+			</nav>
+			<nav class="footer-col" aria-labelledby="footer-learn">
+				<h2 id="footer-learn">{ t(ctx, "footer.learn") }</h2>
+				<ul>
+					<li><a href={ templ.SafeURL(l(ctx, "/#how-it-works")) }>{ t(ctx, "nav.how") }</a></li>
+					<li><a href={ templ.SafeURL(l(ctx, "/guides")) }>{ t(ctx, "nav.guides") }</a></li>
+					<li><a href={ templ.SafeURL(l(ctx, "/this-week-in-monero")) }>{ t(ctx, "nav.twim") }</a></li>
+					<li><a href={ templ.SafeURL(l(ctx, "/blog")) }>{ t(ctx, "nav.blog") }</a></li>
+					<li><a href={ templ.SafeURL(l(ctx, "/transparency")) }>{ t(ctx, "nav.transparency") }</a></li>
+					<li><a href="https://status.cyphergoat.com" target="_blank" rel="noopener">{ t(ctx, "footer.status") }</a></li>
+				</ul>
+			</nav>
+			<nav class="footer-col" aria-labelledby="footer-company">
+				<h2 id="footer-company">{ t(ctx, "footer.company") }</h2>
+				<ul>
+					<li><a href={ templ.SafeURL(l(ctx, "/about")) }>{ t(ctx, "footer.about") }</a></li>
+					<li><a href={ templ.SafeURL(l(ctx, "/contact")) }>{ t(ctx, "footer.contact") }</a></li>
+					<li><a href={ templ.SafeURL(l(ctx, "/careers")) }>{ t(ctx, "footer.careers") }</a></li>
+					<li><a href={ templ.SafeURL(l(ctx, "/affiliate")) }>{ t(ctx, "footer.affiliate") }</a></li>
+					<li><a href={ templ.SafeURL(l(ctx, "/affiliate/login")) }>{ t(ctx, "footer.affiliate_login") }</a></li>
+					<li><a href="https://merch.cyphergoat.com" target="_blank" rel="noopener">{ t(ctx, "footer.merch") }</a></li>
+				</ul>
+			</nav>
+			<nav class="footer-col" aria-labelledby="footer-legal">
+				<h2 id="footer-legal">{ t(ctx, "footer.legal") }</h2>
+				<ul>
+					<li><a href={ templ.SafeURL(l(ctx, "/terms")) }>{ t(ctx, "footer.terms") }</a></li>
+					<li><a href={ templ.SafeURL(l(ctx, "/privacy")) }>{ t(ctx, "footer.privacy") }</a></li>
+					<li><a href={ templ.SafeURL(l(ctx, "/aml-policy")) }>{ t(ctx, "footer.aml") }</a></li>
+					<li><a href={ templ.SafeURL(l(ctx, "/cyphergoat-shield")) }>CypherGoat Shield</a></li>
+					<li><a href="http://cyphergmw4huw7jzhat3misfm5jj2m4nvafockqbj7i5rrlec6mobdid.onion/">{ t(ctx, "footer.tor") }</a></li>
+					<li><a href="http://cjorx2hmv3jxs5sshxhw73nmkiayupim6gfye3sfts2pzmjgk5rq.b32.i2p/">{ t(ctx, "footer.i2p") }</a></li>
+				</ul>
+			</nav>
+		</div>
+		<div class="footer-bottom">
+			<span>{ t(ctx, "footer.copy") }</span>
+			<span>{ t(ctx, "footer.os") } <a href="https://github.com/cyphergoat" target="_blank" rel="noopener">GitHub</a></span>
+		</div>
+	</footer>
 }

@@ -23,7 +23,7 @@ templ CGPayForm(toCoin string, toNetwork string, toAmount float64, toAddress str
         html, body {
             background-color: transparent;
             color: var(--text-color);
-            font-family: 'Inter', 'Segoe UI', 'Arial', sans-serif;
+            font-family: var(--cg-font);
             margin: 0;
             padding: 0;
             height: 100%;
@@ -266,7 +266,7 @@ templ CGPayForm(toCoin string, toNetwork string, toAmount float64, toAddress str
         }
 
         .summary-address .address-value {
-            font-family: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+            font-family: var(--cg-mono);
             font-size: 0.8rem;
             word-break: break-all;
             color: #d6e8ff;
@@ -694,6 +694,9 @@ templ CGPayForm(toCoin string, toNetwork string, toAmount float64, toAddress str
         </div>
 
         <div id="loading-spinner" class="spinner spinner-hidden"></div>
+        <link rel="stylesheet" href={ assetURL("/static/styles.css") }/>
+        <link rel="stylesheet" href={ assetURL("/static/css/swap.css") }/>
+        <script src={ assetURL("/static/js/cg.js") } defer></script>
         <div id="estimate-container"></div>
 
        
@@ -958,6 +961,13 @@ templ CGPayForm(toCoin string, toNetwork string, toAmount float64, toAddress str
             function updateSendAmountFromEstimate() {
                 const amountField = document.getElementById('amount');
                 if (!amountField) {
+                    return;
+                }
+
+                const best = document.querySelector('.quote[data-best="true"]');
+                if (best && best.dataset.display) {
+                    amountField.value = best.dataset.display;
+                    amountField.dispatchEvent(new Event('change', { bubbles: true }));
                     return;
                 }
 

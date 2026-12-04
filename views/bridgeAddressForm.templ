@@ -22,276 +22,65 @@ import (
 )
 
 templ BridgeAddressForm(coin1, coin2, network1, network2 string, quote api.BridgeQuote, estimateId string, hasError bool) {
-<style>
-    body {
-        background-color: #0b0d14;
-        color: #e5e7eb;
-        font-family: 'Inter', 'Segoe UI', 'Arial', sans-serif;
-    }
-
-    .card {
-        width: 100%;
-        max-width: 640px;
-        background:
-            linear-gradient(180deg, rgba(255, 255, 255, 0.018), rgba(255, 255, 255, 0.008)),
-            #11151c;
-        border-radius: 24px;
-        padding: 2rem;
-        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.34);
-        transition: box-shadow 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
-        border: 1px solid rgba(255, 255, 255, 0.06);
-    }
-
-    .card:hover {
-        box-shadow: 0 34px 86px rgba(0, 0, 0, 0.38);
-        border-color: rgba(255, 255, 255, 0.1);
-        transform: translateY(-1px);
-    }
-
-    .form-label {
-        color: #9aa2b2;
-        font-weight: 600;
-        font-size: 0.72rem;
-        margin-bottom: 0.55rem;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        display: block;
-    }
-
-    .form-input {
-        width: 100%;
-        padding: 0.95rem 1rem;
-        background-color: #0b0e13;
-        color: #f3f4f6;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 12px;
-        font-size: 1rem;
-        transition: border-color 0.2s ease, box-shadow 0.2s ease;
-        box-sizing: border-box;
-    }
-
-    .form-input:focus {
-        border-color: rgba(231, 234, 239, 0.24);
-        outline: none;
-        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
-    }
-
-    .action-button {
-        background: #e7eaef;
-        color: #11151c;
-        padding: 0.9rem 1rem;
-        border: none;
-        border-radius: 12px;
-        font-size: 1rem;
-        font-weight: 700;
-        cursor: pointer;
-        width: 100%;
-        transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
-    }
-
-    .action-button:hover {
-        background: #f3f5f7;
-        transform: translateY(-1px);
-        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.22);
-    }
-
-    .trade-summary {
-        background: rgba(255, 255, 255, 0.03);
-        border-radius: 18px;
-        padding: 1rem 1.1rem;
-        margin-bottom: 1.5rem;
-        border: 1px solid rgba(255, 255, 255, 0.06);
-    }
-
-    .trade-row {
-        display: flex;
-        justify-content: space-between;
-        padding: 0.5rem 0;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-    }
-
-    .trade-row:last-child {
-        border-bottom: none;
-    }
-
-    .trade-label {
-        color: #9098a8;
-        font-size: 0.9rem;
-    }
-
-    .trade-value {
-        color: #ffffff;
-        font-weight: 600;
-        text-align: right;
-        max-width: 60%;
-    }
-
-    .bridge-header-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        padding: 0.3rem 0.7rem;
-        border-radius: 999px;
-        background: rgba(99, 102, 241, 0.12);
-        border: 1px solid rgba(99, 102, 241, 0.28);
-        color: #a5b4fc;
-        font-size: 0.68rem;
-        font-weight: 700;
-        letter-spacing: 0.1em;
-        text-transform: uppercase;
-        margin-bottom: 1rem;
-    }
-
-    .bridge-leg-divider {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        padding: 0.25rem 0;
-        color: #626b7b;
-        font-size: 0.78rem;
-        font-weight: 600;
-    }
-
-    .bridge-leg-divider::before,
-    .bridge-leg-divider::after {
-        content: '';
-        flex: 1;
-        height: 1px;
-        background: rgba(255, 255, 255, 0.05);
-    }
-
-    .notice-box {
-        background: rgba(99, 102, 241, 0.08);
-        border: 1px solid rgba(99, 102, 241, 0.2);
-        border-radius: 14px;
-        padding: 0.85rem 1rem;
-        color: #dde0f7;
-        font-size: 0.84rem;
-        line-height: 1.5;
-        margin-bottom: 1.25rem;
-    }
-
-    .error-message {
-        background: linear-gradient(135deg, rgba(220, 53, 69, 0.8), rgba(200, 35, 51, 0.8));
-        border-left: 4px solid #dc3545;
-        color: white;
-        padding: 1rem;
-        border-radius: 12px;
-        margin-bottom: 1.5rem;
-        box-shadow: 0 4px 12px rgba(220, 53, 69, 0.25);
-    }
-
-    .partner-section {
-        text-align: center;
-        margin-top: 1.25rem;
-    }
-
-    .partner-label {
-        color: #6b7280;
-        font-size: 0.75rem;
-        font-weight: 600;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        margin-bottom: 0.5rem;
-    }
-
-    @media (max-width: 640px) {
-        .card {
-            max-width: 100%;
-            padding: 1rem;
-            border-radius: 10px;
-            margin: 0.5rem;
-        }
-    }
-</style>
-@Header(){
-    if hasError {
-        <div class="error-message text-center">
-            <p>There was an error creating your Private Route trade. Please check your address and try again.</p>
-        </div>
-    }
-    <div class="flex items-center justify-center min-h-screen px-4 py-10">
-        <div class="card text-white">
-
-            <div class="bridge-header-badge">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 6 6 1-4.5 4.5L18 20l-6-3-6 3 1.5-6.5L3 9l6-1z"></path></svg>
-                Private Route
+    @PageHeader("Enter your address") {
+        @flowAssets()
+        <div class="flow-page">
+            <div class="flow-top">
+                @flowBack("Back to quotes")
+                @flowSteps(2)
             </div>
-
-            <div class="flex justify-center items-center gap-4 mb-6">
-                <h2 class="text-3xl font-bold text-white">Complete Your Private Route Trade</h2>
-            </div>
-
-            <div class="trade-summary mb-6">
-                <div class="trade-row">
-                    <span class="trade-label">You Send</span>
-                    <span class="trade-value">{ FormatFloat(quote.Leg1.SendAmount) } { strings.ToUpper(coin1) }</span>
-                </div>
-                <div class="trade-row">
-                    <span class="trade-label">You Receive ≈</span>
-                    <span class="trade-value">{ FormatFloat(quote.EstimatedReceive) } { strings.ToUpper(coin2) }</span>
-                </div>
-            </div>
-
-            <div class="trade-summary mb-6">
-                <div class="trade-row">
-                    <span class="trade-label">Leg 1 — { quote.Leg1.Exchange }</span>
-                    <span class="trade-value">{ FormatFloat(quote.Leg1.SendAmount) } { strings.ToUpper(coin1) } → { FormatFloat(quote.Leg1.ReceiveAmount) } XMR</span>
-                </div>
-                <div class="bridge-leg-divider">→</div>
-                <div class="trade-row">
-                    <span class="trade-label">Leg 2 — { quote.Leg2.Exchange }</span>
-                    <span class="trade-value">{ FormatFloat(quote.Leg2.SendAmount) } XMR → { FormatFloat(quote.Leg2.ReceiveAmount) } { strings.ToUpper(coin2) }</span>
-                </div>
-            </div>
-
-            <div class="notice-box">
-                You'll get <strong>one deposit address</strong>. Send it your { strings.ToUpper(coin1) }; it's automatically routed through XMR on a second, independent exchange to the { strings.ToUpper(coin2) } address you enter below. No further action needed once you deposit.
-            </div>
-
-            <form class="grid gap-6" method="GET" action="/bridge/step3">
-                <input type="hidden" name="coin1" value={ coin1 }/>
-                <input type="hidden" name="coin2" value={ coin2 }/>
-                <input type="hidden" name="network1" value={ network1 }/>
-                <input type="hidden" name="network2" value={ network2 }/>
-                <input type="hidden" name="amount" value={ strconv.FormatFloat(quote.Leg1.SendAmount, 'f', -1, 64) }/>
-                <input type="hidden" name="xmramount" value={ strconv.FormatFloat(quote.Leg1.ReceiveAmount, 'f', -1, 64) }/>
-                <input type="hidden" name="finalamount" value={ strconv.FormatFloat(quote.Leg2.ReceiveAmount, 'f', -1, 64) }/>
-                <input type="hidden" name="exchange1" value={ quote.Leg1.Exchange }/>
-                <input type="hidden" name="exchange2" value={ quote.Leg2.Exchange }/>
-                if estimateId != "" {
-                    <input type="hidden" name="estimateid" value={ estimateId }/>
+            <div class="flow-card cg-card">
+                <span class="cg-chip cg-chip--info">Private route via XMR</span>
+                <h1 class="flow-title" style="margin-top:0.75rem">Where should your { strings.ToUpper(coin2) } go?</h1>
+                <p class="flow-sub">Your swap is routed through Monero on two independent exchanges, so neither sees both coins.</p>
+                if hasError {
+                    <div class="cg-callout cg-callout--danger flow-section" role="alert">
+                        <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-8-5a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-1.5 0v-4.5A.75.75 0 0 1 10 5Zm0 10a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" clip-rule="evenodd"></path></svg>
+                        <div><strong>The private route couldn't be created.</strong> Check that the address is a valid { CoinLabel(coin2, network2) } address, then try again, or <a href="/" data-back>go back to the quotes</a>.</div>
+                    </div>
                 }
-
-                <div>
-                    <label for="address" class="form-label">Your { strings.ToUpper(coin2) } Address</label>
-                    <input
-                        type="text"
-                        id="address"
-                        name="address"
-                        placeholder={ "Enter your " + strings.ToUpper(coin2) + " address" }
-                        required
-                        class="form-input"
-                    />
+                <dl class="flow-summary">
+                    @summaryRow("You send") {
+                        @coinAmount(FormatFloat(quote.Leg1.SendAmount), coin1, network1)
+                    }
+                    @summaryRow("You get (estimated)") {
+                        @coinAmount(FormatAmount(quote.EstimatedReceive), coin2, network2)
+                    }
+                    @summaryRow("Rate") {
+                        @rateTypeChip(false)
+                    }
+                </dl>
+                <div class="flow-legs">
+                    <div><strong>{ quote.Leg1.Exchange }</strong> · { FormatFloat(quote.Leg1.SendAmount) } { strings.ToUpper(coin1) } → { FormatAmount(quote.Leg1.ReceiveAmount) } XMR</div>
+                    <div><strong>{ quote.Leg2.Exchange }</strong> · { FormatAmount(quote.Leg2.SendAmount) } XMR → { FormatAmount(quote.Leg2.ReceiveAmount) } { strings.ToUpper(coin2) }</div>
                 </div>
-
-                <button type="submit" class="action-button">
-                    Create Private Route Trade
-                </button>
-
-                <div class="partner-section">
-                    <p class="partner-label">Routed Via</p>
-                    <p style="color:#9aa2b2;font-size:0.88rem;">{ quote.Leg1.Exchange } → XMR → { quote.Leg2.Exchange }</p>
+                <div class="cg-callout cg-callout--info flow-section">
+                    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm-1.75 2.5a.75.75 0 0 0 0 1.5h.25v3.25a.75.75 0 0 0 1.5 0V9.25a.75.75 0 0 0-.75-.75h-1Z" clip-rule="evenodd"></path></svg>
+                    <div>You'll get <strong>one deposit address</strong>. After you deposit, the second leg runs automatically. There's nothing else to do.</div>
                 </div>
-
-                <div class="text-center text-gray-400 mt-4" style="font-size:0.82rem;">
-                    <p>This trade is executed across two independent exchanges. Creating an order confirms your agreement with { quote.Leg1.Exchange } and { quote.Leg2.Exchange } terms and conditions.</p>
-                </div>
-            </form>
+                <form method="GET" action="/bridge/step3">
+                    <input type="hidden" name="coin1" value={ coin1 }/>
+                    <input type="hidden" name="coin2" value={ coin2 }/>
+                    <input type="hidden" name="network1" value={ network1 }/>
+                    <input type="hidden" name="network2" value={ network2 }/>
+                    <input type="hidden" name="amount" value={ strconv.FormatFloat(quote.Leg1.SendAmount, 'f', -1, 64) }/>
+                    <input type="hidden" name="xmramount" value={ strconv.FormatFloat(quote.Leg1.ReceiveAmount, 'f', -1, 64) }/>
+                    <input type="hidden" name="finalamount" value={ strconv.FormatFloat(quote.Leg2.ReceiveAmount, 'f', -1, 64) }/>
+                    <input type="hidden" name="exchange1" value={ quote.Leg1.Exchange }/>
+                    <input type="hidden" name="exchange2" value={ quote.Leg2.Exchange }/>
+                    if estimateId != "" {
+                        <input type="hidden" name="estimateid" value={ estimateId }/>
+                    }
+                    @addressField(coin2, network2)
+                    <button type="submit" class="cg-btn cg-btn--primary cg-btn--block cg-btn--lg flow-submit">
+                        <span class="flow-submit__label">Create private swap</span>
+                    </button>
+                    <p class="flow-fineprint">
+                        This swap is carried out by { quote.Leg1.Exchange } and { quote.Leg2.Exchange }. Creating it means you agree to both exchanges' terms. CypherGoat never holds your funds.
+                    </p>
+                </form>
+            </div>
         </div>
-    </div>
-}
-@Footer(){}
-
+        @Footer()
+    }
 }
