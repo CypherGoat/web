@@ -12,4 +12,4 @@ cmd/tmp/
 hunt*.json
 
 DESIGN_AUDIT.md
-/docs/
+/docs/.DS_Store
