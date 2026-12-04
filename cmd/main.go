@@ -301,7 +301,10 @@ func removeTrailingSlash(next echo.HandlerFunc) echo.HandlerFunc {
 		}
 
 		if strings.HasSuffix(path, "/") {
-			targetPath := strings.TrimSuffix(path, "/")
+			// Collapse leading slashes/backslashes to one: "//evil.com/" would
+			// otherwise redirect to "//evil.com", which browsers treat as
+			// a protocol-relative URL to another host.
+			targetPath := i18n.L(c.Request().Context(), "/"+strings.TrimLeft(strings.TrimSuffix(path, "/"), "/\\"))
 			query := c.Request().URL.RawQuery
 			if query != "" {
 				targetPath = targetPath + "?" + query
