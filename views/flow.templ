@@ -1,0 +1,114 @@
+// Copyright (C) 2025 CypherGoat
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+package views
+
+import "strings"
+
+// Shared building blocks for the swap flow pages: address step, transaction
+// pages and swap tracking. Presentation only.
+
+templ flowAssets() {
+	<link rel="stylesheet" href={ assetURL("/static/css/flow.css") }/>
+	<script src={ assetURL("/static/js/flow.js") } defer></script>
+}
+
+// flowSteps shows where the user is: 1 Compare, 2 Address, 3 Deposit.
+templ flowSteps(current int) {
+	<ol class="cg-steps" aria-label={ t(ctx, "flow.progress") }>
+		@flowStep(1, current, t(ctx, "flow.step.compare"))
+		@flowStep(2, current, t(ctx, "flow.step.address"))
+		@flowStep(3, current, t(ctx, "flow.step.deposit"))
+	</ol>
+}
+
+templ flowStep(n, current int, label string) {
+	if n == current {
+		<li aria-current="step">{ label }</li>
+	} else if n < current {
+		<li class="is-done">
+			<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+			{ label }
+		</li>
+	} else {
+		<li>{ label }</li>
+	}
+}
+
+templ flowBack(label string) {
+	<a class="cg-backlink" href={ templ.SafeURL(l(ctx, "/")) } data-back>
+		<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+		{ label }
+	</a>
+}
+
+templ summaryRow(label string) {
+	<div class="flow-summary__row">
+		<dt>{ label }</dt>
+		<dd>{ children... }</dd>
+	</div>
+}
+
+templ coinAmount(amount, ticker, network string) {
+	<span class="cg-num">{ amount }</span> <span class="flow-ticker">{ strings.ToUpper(ticker) }</span>
+	if note := CoinNetworkNote(ticker, network); note != "" {
+		<span class="flow-network">{ note }</span>
+	}
+}
+
+// addressField is the payout address input with network reminder, paste,
+// and a non-blocking format hint. The server still does the real check.
+templ addressField(ticker, network string) {
+	<div class="flow-field">
+		<label for="address" class="cg-label">{ tf(ctx, "flow.addr.label", strings.ToUpper(ticker)) }</label>
+		if note := CoinNetworkNote(ticker, network); note != "" {
+			<p class="flow-network-warn">
+				<svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M8.5 2.9a1.7 1.7 0 0 1 3 0l6.3 11.3a1.7 1.7 0 0 1-1.5 2.5H3.7a1.7 1.7 0 0 1-1.5-2.5L8.5 2.9ZM10 7a.8.8 0 0 1 .8.8v3.4a.8.8 0 0 1-1.6 0V7.8A.8.8 0 0 1 10 7Zm0 8a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" clip-rule="evenodd"></path></svg>
+				<span>{ tf(ctx, "flow.addr.warn1", strings.ToUpper(ticker)) } <strong>{ note }</strong>{ t(ctx, "flow.addr.warn2") }</span>
+			</p>
+		}
+		<div class="flow-address">
+			<input
+				type="text"
+				id="address"
+				name="address"
+				class="cg-input cg-input--mono"
+				placeholder={ tf(ctx, "flow.addr.placeholder", strings.ToUpper(ticker)) }
+				required
+				autocomplete="off"
+				autocorrect="off"
+				autocapitalize="off"
+				spellcheck="false"
+				inputmode="text"
+				data-ticker={ strings.ToLower(ticker) }
+				data-network={ strings.ToLower(network) }
+				data-network-label={ NetworkLabel(network) }
+				aria-describedby="address-hint"
+			/>
+			<button type="button" class="cg-btn cg-btn--sm flow-paste" hidden>{ t(ctx, "flow.paste") }</button>
+		</div>
+		<p id="address-hint" class="flow-hint" aria-live="polite">{ t(ctx, "flow.addr.hint") }</p>
+	</div>
+}
+
+templ rateTypeChip(fixed bool) {
+	if fixed {
+		<span class="cg-chip cg-chip--info">{ t(ctx, "flow.fixed") }</span>
+	} else {
+		<span class="cg-tip" tabindex="0" role="button" aria-expanded="false" aria-label={ t(ctx, "flow.floating.aria") }>
+			<span class="cg-chip">{ t(ctx, "flow.floating") }</span>
+			<span class="cg-tip__body" aria-hidden="true">{ t(ctx, "flow.floating.tip") }</span>
+		</span>
+	}
+}
