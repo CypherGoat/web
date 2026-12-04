@@ -32,6 +32,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/CypherGoat/web/i18n"
 	"github.com/CypherGoat/web/views"
 	"github.com/a-h/templ"
 	"github.com/jung-kurt/gofpdf"
@@ -382,7 +383,7 @@ func ExchangeDetailHandler(c echo.Context) error {
 	}
 
 	if !found {
-		return c.Redirect(http.StatusSeeOther, "/exchanges")
+		return i18n.Redirect(c, http.StatusSeeOther, "/exchanges")
 	}
 
 	return views.ExchangeDetail(exchange).Render(c.Request().Context(), c.Response())
@@ -800,7 +801,7 @@ func Step3Handler(c echo.Context) error {
 		return views.AddressForm(estimate, true, mode, estimateId).Render(c.Request().Context(), c.Response())
 	}
 
-	return c.Redirect(http.StatusSeeOther, "/transaction/"+transaction.CGID)
+	return i18n.Redirect(c, http.StatusSeeOther, "/transaction/"+transaction.CGID)
 }
 
 func SplitStep2Handler(c echo.Context) error {
@@ -1016,7 +1017,7 @@ func CGPayCreateHandler(c echo.Context) error {
 		return views.CGPayForm(coin1, network1, amount, address, "Transaction creation failed - invalid transaction ID").Render(c.Request().Context(), c.Response())
 	}
 
-	return c.Redirect(http.StatusSeeOther, "/transaction/"+transactionID+"?cg-pay=true")
+	return i18n.Redirect(c, http.StatusSeeOther, "/transaction/"+transactionID+"?cg-pay=true")
 }
 
 func containsIgnoreCase(s, substr string) bool {
@@ -1142,7 +1143,7 @@ func CoinExchangeScreenHandler(c echo.Context) error {
 
 	coinName, exists := coinExists(coin)
 	if !exists {
-		return c.Redirect(http.StatusSeeOther, "/")
+		return i18n.Redirect(c, http.StatusSeeOther, "/")
 	}
 
 	return views.CoinExchangeScreen(coin, coinName).Render(c.Request().Context(), c.Response())
@@ -1391,14 +1392,14 @@ func TWIMPostHandler(c echo.Context) error {
 		// Redirect old twim-N URLs to issue-N
 		if strings.HasPrefix(slug, "twim-") {
 			issueSlug := strings.Replace(slug, "twim-", "issue-", 1)
-			return c.Redirect(http.StatusMovedPermanently, "/this-week-in-monero/"+issueSlug)
+			return i18n.Redirect(c, http.StatusMovedPermanently, "/this-week-in-monero/"+issueSlug)
 		}
-		return c.Redirect(http.StatusMovedPermanently, "/this-week-in-monero")
+		return i18n.Redirect(c, http.StatusMovedPermanently, "/this-week-in-monero")
 	}
 
 	post, err := loadBlogPost(fileSlug)
 	if err != nil || post == nil {
-		return c.Redirect(http.StatusMovedPermanently, "/this-week-in-monero")
+		return i18n.Redirect(c, http.StatusMovedPermanently, "/this-week-in-monero")
 	}
 
 	return render(c, views.TWIMPost(post))
@@ -1413,7 +1414,7 @@ func BlogPostHandler(c echo.Context) error {
 
 	// Redirect TWIM posts to new location
 	if strings.HasPrefix(slug, "twim-") {
-		return c.Redirect(http.StatusMovedPermanently, "/this-week-in-monero/"+slug)
+		return i18n.Redirect(c, http.StatusMovedPermanently, "/this-week-in-monero/"+slug)
 	}
 
 	post, err := loadBlogPost(slug)
@@ -1439,7 +1440,7 @@ func TWIMRedirectHandler(c echo.Context) error {
 
 	if strings.HasPrefix(slug, "twim-") {
 		issueSlug := strings.Replace(slug, "twim-", "issue-", 1)
-		return c.Redirect(http.StatusMovedPermanently, "/this-week-in-monero/"+issueSlug)
+		return i18n.Redirect(c, http.StatusMovedPermanently, "/this-week-in-monero/"+issueSlug)
 	}
 
 	post, err := loadBlogPost(slug)
@@ -1697,7 +1698,7 @@ func AffiliateLoginHandler(c echo.Context) error {
 		cookie.MaxAge = 24 * 60 * 60 * 7 // 7 days
 		c.SetCookie(cookie)
 
-		return c.Redirect(http.StatusSeeOther, "/affiliate/dashboard")
+		return i18n.Redirect(c, http.StatusSeeOther, "/affiliate/dashboard")
 	}
 	return views.AffiliateLogin(nil, "").Render(c.Request().Context(), c.Response())
 }
@@ -1749,12 +1750,12 @@ func AffiliateRegisterHandler(c echo.Context) error {
 func AffiliateDashboardHandler(c echo.Context) error {
 	cookie, err := c.Cookie("affiliate_token")
 	if err != nil {
-		return c.Redirect(http.StatusSeeOther, "/affiliate/login")
+		return i18n.Redirect(c, http.StatusSeeOther, "/affiliate/login")
 	}
 
 	stats, err := api.GetAffiliateStats(cookie.Value)
 	if err != nil {
-		return c.Redirect(http.StatusSeeOther, "/affiliate/login")
+		return i18n.Redirect(c, http.StatusSeeOther, "/affiliate/login")
 	}
 
 	return views.AffiliateDashboard(stats).Render(c.Request().Context(), c.Response())
@@ -1768,13 +1769,13 @@ func AffiliateLogoutHandler(c echo.Context) error {
 	cookie.MaxAge = -1
 	c.SetCookie(cookie)
 
-	return c.Redirect(http.StatusSeeOther, "/affiliate/login")
+	return i18n.Redirect(c, http.StatusSeeOther, "/affiliate/login")
 }
 
 func AffiliatePayoutHandler(c echo.Context) error {
 	cookie, err := c.Cookie("affiliate_token")
 	if err != nil {
-		return c.Redirect(http.StatusSeeOther, "/affiliate/login")
+		return i18n.Redirect(c, http.StatusSeeOther, "/affiliate/login")
 	}
 
 	if c.Request().Method == "POST" {
@@ -1828,7 +1829,7 @@ func AffiliatePayoutHandler(c echo.Context) error {
 
 	stats, err := api.GetAffiliateStats(cookie.Value)
 	if err != nil {
-		return c.Redirect(http.StatusSeeOther, "/affiliate/login")
+		return i18n.Redirect(c, http.StatusSeeOther, "/affiliate/login")
 	}
 
 	return views.AffiliatePayout(nil, "", stats).Render(c.Request().Context(), c.Response())
@@ -1837,7 +1838,7 @@ func AffiliatePayoutHandler(c echo.Context) error {
 func AffiliatePayoutHistoryHandler(c echo.Context) error {
 	cookie, err := c.Cookie("affiliate_token")
 	if err != nil {
-		return c.Redirect(http.StatusSeeOther, "/affiliate/login")
+		return i18n.Redirect(c, http.StatusSeeOther, "/affiliate/login")
 	}
 
 	history, err := api.GetPayoutHistory(cookie.Value)
@@ -2119,7 +2120,7 @@ func GuidesPostHandler(c echo.Context) error {
 
 	post, err := loadGuidePost(slug)
 	if err != nil || post == nil {
-		return c.Redirect(http.StatusMovedPermanently, "/guides")
+		return i18n.Redirect(c, http.StatusMovedPermanently, "/guides")
 	}
 
 	return render(c, views.GuidesPost(post))
@@ -2173,4 +2174,29 @@ func GuidesRSSHandler(c echo.Context) error {
 </rss>`
 
 	return c.Blob(http.StatusOK, "application/rss+xml; charset=utf-8", []byte(rss))
+}
+
+// TrackHandler lets people look a swap up by its CypherGoat ID.
+// GET /track shows the form; GET /track?id=X redirects to /transaction/X.
+func TrackHandler(c echo.Context) error {
+	id := strings.TrimSpace(c.QueryParam("id"))
+	if id == "" {
+		if _, ok := c.QueryParams()["id"]; ok {
+			return views.TrackPage("Enter your CypherGoat ID.", "").Render(c.Request().Context(), c.Response())
+		}
+		return views.TrackPage("", "").Render(c.Request().Context(), c.Response())
+	}
+	if len(id) > 128 || !isTrackID(id) {
+		return views.TrackPage("That doesn't look like a CypherGoat ID. Check for extra spaces or missing characters.", id).Render(c.Request().Context(), c.Response())
+	}
+	return i18n.Redirect(c, http.StatusSeeOther, "/transaction/"+url.PathEscape(id))
+}
+
+func isTrackID(s string) bool {
+	for _, r := range s {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_') {
+			return false
+		}
+	}
+	return true
 }

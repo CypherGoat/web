@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/CypherGoat/web/handlers"
+	"github.com/CypherGoat/web/i18n"
 
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
@@ -155,6 +156,8 @@ func main() {
 		"cyphergmw4huw7jzhat3misfm5jj2m4nvafockqbj7i5rrlec6mobdid.onion",
 		"cjorx2hmv3jxs5sshxhw73nmkiayupim6gfye3sfts2pzmjgk5rq.b32.i2p",
 	}
+
+	e.Pre(i18n.Pre)
 
 	e.Use(middleware.Logger())
 	e.Use(middleware.Recover())
