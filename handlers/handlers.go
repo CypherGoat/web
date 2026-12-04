@@ -1688,13 +1688,13 @@ func AffiliateLoginHandler(c echo.Context) error {
 		}
 
 		if len(errors) > 0 {
-			return views.AffiliateLogin(errors, "").Render(c.Request().Context(), c.Response())
+			return views.AffiliateLogin(errors, "", CapEndpoint()).Render(c.Request().Context(), c.Response())
 		}
 
 		token, err := api.LoginAffiliate(username, password)
 		if err != nil {
 			errors = append(errors, "Invalid credentials.")
-			return views.AffiliateLogin(errors, "").Render(c.Request().Context(), c.Response())
+			return views.AffiliateLogin(errors, "", CapEndpoint()).Render(c.Request().Context(), c.Response())
 		}
 
 		cookie := new(http.Cookie)
@@ -1708,7 +1708,7 @@ func AffiliateLoginHandler(c echo.Context) error {
 
 		return i18n.Redirect(c, http.StatusSeeOther, "/affiliate/dashboard")
 	}
-	return views.AffiliateLogin(nil, "").Render(c.Request().Context(), c.Response())
+	return views.AffiliateLogin(nil, "", CapEndpoint()).Render(c.Request().Context(), c.Response())
 }
 
 func AffiliateRegisterHandler(c echo.Context) error {
@@ -1719,6 +1719,9 @@ func AffiliateRegisterHandler(c echo.Context) error {
 		confirmPassword := c.FormValue("confirm_password")
 
 		var errors []string
+		if !verifyCap(c.Request().Context(), c.FormValue("cap-token")) {
+			errors = append(errors, "Captcha verification failed. Please try again.")
+		}
 		if username == "" {
 			errors = append(errors, "Username is required.")
 		}

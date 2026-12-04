@@ -22,6 +22,7 @@ import (
 
 templ Affiliate() {
 	@HeaderCustomTitle("Affiliate Program", "https://cyphergoat.com/affiliate", "Earn crypto by referring users to CypherGoat. Join our affiliate program and receive competitive commissions on every swap, with transparent on-chain payouts.")
+	@FontAwesome()
 	<style>
     html, body {
         margin: 0;
@@ -30,7 +31,7 @@ templ Affiliate() {
 
     body {
         background: #0b0d14;
-        font-family: 'Inter', 'Segoe UI', 'Arial', sans-serif;
+        font-family: var(--cg-font);
         color: #e5edf7;
     }
 
@@ -854,7 +855,7 @@ templ AffiliatePortalStyles() {
         background:
             radial-gradient(circle at top, rgba(233, 226, 209, 0.08), transparent 28%),
             linear-gradient(180deg, #0b0d14 0%, #0d1118 100%);
-        font-family: 'Inter', 'Segoe UI', 'Arial', sans-serif;
+        font-family: var(--cg-font);
         color: #e5e7eb;
     }
 
@@ -1131,7 +1132,7 @@ templ AffiliatePortalStyles() {
     }
 
     .aff-code {
-        font-family: 'Courier New', monospace;
+        font-family: var(--cg-mono);
         font-size: 0.92rem;
     }
 
@@ -1402,6 +1403,7 @@ templ AffiliatePortalStyles() {
 
 templ AffiliateTerms() {
 	@HeaderCustomTitle("Affiliate Terms", "https://cyphergoat.com/affiliate/terms", "Read the CypherGoat Affiliate Program terms and conditions. Transparent rules, fair commissions, and on-chain crypto payouts.")
+	@FontAwesome()
 	@AffiliatePortalStyles()
 	<div class="aff-page aff-page--narrow">
 		<section class="aff-hero">
@@ -1467,8 +1469,9 @@ templ AffiliateTerms() {
 	@Footer()
 }
 
-templ AffiliateLogin(errors []string, success string) {
+templ AffiliateLogin(errors []string, success string, capEndpoint string) {
 	@Header()
+	@FontAwesome()
 	@AffiliatePortalStyles()
 	<div class="aff-page aff-page--auth">
 		<section class="aff-auth-grid">
@@ -1506,6 +1509,12 @@ templ AffiliateLogin(errors []string, success string) {
 						<label class="aff-label" for="password">Password</label>
 						<input class="aff-input" type="password" id="password" name="password" required placeholder="Enter your password" autocomplete="current-password"/>
 					</div>
+					if capEndpoint != "" {
+						<div class="aff-form-group">
+							<cap-widget data-cap-api-endpoint={ capEndpoint } required></cap-widget>
+						</div>
+						<script src="https://cdn.jsdelivr.net/npm/cap-widget@0.1.63"></script>
+					}
 					<button type="submit" class="aff-btn">Log in</button>
 				</form>
 				<div class="aff-page-section aff-muted">
@@ -1519,6 +1528,7 @@ templ AffiliateLogin(errors []string, success string) {
 
 templ AffiliateRegister(errors []string, success string, token string, capEndpoint string) {
 	@Header()
+	@FontAwesome()
 	@AffiliatePortalStyles()
 	<div class="aff-page aff-page--auth">
 		<section class="aff-auth-grid">
@@ -1590,6 +1600,7 @@ templ AffiliateRegister(errors []string, success string, token string, capEndpoi
 
 templ AffiliateDashboard(stats *api.AffiliateStats) {
 	@Header()
+	@FontAwesome()
 	@AffiliatePortalStyles()
 	<div class="aff-page">
 		<section class="aff-hero">
@@ -1746,6 +1757,7 @@ templ AffiliateDashboard(stats *api.AffiliateStats) {
 
 templ AffiliatePayout(errors []string, success string, stats *api.AffiliateStats) {
 	@Header()
+	@FontAwesome()
 	@AffiliatePortalStyles()
 	<div class="aff-page aff-page--narrow">
 		<section class="aff-hero">
@@ -1857,6 +1869,7 @@ templ AffiliatePayout(errors []string, success string, stats *api.AffiliateStats
 
 templ AffiliatePayoutHistory(history *api.PayoutHistory) {
 	@Header()
+	@FontAwesome()
 	@AffiliatePortalStyles()
 	<div class="aff-page">
 		<section class="aff-hero">
