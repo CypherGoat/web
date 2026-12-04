@@ -1,0 +1,56 @@
+// Copyright (C) 2025 CypherGoat
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+package views
+
+// TrackPage lets people find a swap again by its CypherGoat ID.
+templ TrackPage(errMsg string, value string) {
+	@PageHeader(t(ctx, "track.title")) {
+		@flowAssets()
+		<div class="flow-page">
+			<div class="flow-card cg-card">
+				<h1 class="flow-title">{ t(ctx, "track.title") }</h1>
+				<p class="flow-sub">{ t(ctx, "track.sub") }</p>
+				<form method="GET" action={ l(ctx, "/track") } class="flow-field" novalidate>
+					<label for="track-id" class="cg-label">{ t(ctx, "track.id") }</label>
+					<input
+						type="text"
+						id="track-id"
+						name="id"
+						class="cg-input cg-input--mono"
+						value={ value }
+						required
+						autocomplete="off"
+						autocorrect="off"
+						autocapitalize="off"
+						spellcheck="false"
+						aria-describedby="track-hint"
+						if errMsg != "" {
+							aria-invalid="true"
+						}
+					/>
+					if errMsg != "" {
+						<p id="track-hint" class="flow-hint is-warning" role="alert">{ errMsg }</p>
+					} else {
+						<p id="track-hint" class="flow-hint">{ t(ctx, "track.hint") }</p>
+					}
+					<button type="submit" class="cg-btn cg-btn--primary cg-btn--block cg-btn--lg flow-submit">{ t(ctx, "track.find") }</button>
+				</form>
+				<p class="flow-fineprint">{ t(ctx, "track.lost1") } <a href={ templ.SafeURL(l(ctx, "/contact")) }>{ t(ctx, "track.lost2") }</a> { t(ctx, "track.lost3") }</p>
+			</div>
+		</div>
+		@Footer()
+	}
+}

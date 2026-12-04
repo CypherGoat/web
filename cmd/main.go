@@ -194,6 +194,7 @@ func main() {
 	e.GET("/bridge/step3", handlers.BridgeStep3Handler, BotBlockerMiddleware, newRateLimiter(rate.Limit(1.0/10), 5))
 	e.GET("/generate", generateQRCodeHandler)
 	e.GET("/transaction/:id", handlers.GetTransactionHandler)
+	e.GET("/track", handlers.TrackHandler)
 	e.GET("/download/:id", handlers.DownloadReceiptHandler)
 	e.GET("/about", handlers.AboutHandler)
 	e.GET("/careers", handlers.CareersHandler)

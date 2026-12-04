@@ -1035,7 +1035,9 @@ func GetTransactionHandler(c echo.Context) error {
 
 	err, transaction := api.GetTransactionFromAPI(id)
 	if err != nil {
-		return c.JSON(http.StatusBadRequest, fmt.Sprintf("error getting transaction: %v", err))
+		c.Response().Header().Set(echo.HeaderContentType, echo.MIMETextHTMLCharsetUTF8)
+		c.Response().WriteHeader(http.StatusNotFound)
+		return views.TrackPage("We couldn't find a swap with that ID. Check it and try again, or contact support.", id).Render(c.Request().Context(), c.Response())
 	}
 
 	largeTradeCode := largeTradeInviteCode(transaction)
