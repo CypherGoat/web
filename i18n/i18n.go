@@ -23,8 +23,8 @@ import (
 )
 
 // Enabled turns on the /sv, /el and /ru routes, the language switcher and
-// hreflang tags. Off by default; set CG_I18N=1 to enable.
-var Enabled = os.Getenv("CG_I18N") == "1"
+// hreflang tags. On by default; set CG_I18N=0 to disable.
+var Enabled = os.Getenv("CG_I18N") != "0"
 
 type Lang string
 
