@@ -60,6 +60,25 @@ templ summaryRow(label string) {
 	</div>
 }
 
+// approxNum prints amount, marked with ~ when est: a floating-rate amount
+// that can differ from what arrives. Screen readers skip the mark; the row
+// labels already say "estimated".
+templ approxNum(est bool, amount string) {
+	if est {
+		<span class="cg-approx" aria-hidden="true">~</span>{ amount }
+	} else {
+		{ amount }
+	}
+}
+
+// estCoinAmount is coinAmount with the ~ mark when est is true.
+templ estCoinAmount(est bool, amount, ticker, network string) {
+	<span class="cg-num">@approxNum(est, amount)</span> <span class="flow-ticker">{ strings.ToUpper(ticker) }</span>
+	if note := CoinNetworkNote(ticker, network); note != "" {
+		<span class="flow-network">{ note }</span>
+	}
+}
+
 templ coinAmount(amount, ticker, network string) {
 	<span class="cg-num">{ amount }</span> <span class="flow-ticker">{ strings.ToUpper(ticker) }</span>
 	if note := CoinNetworkNote(ticker, network); note != "" {

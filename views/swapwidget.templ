@@ -53,6 +53,23 @@ templ SwapWidget(sendTicker, sendNetwork, receiveTicker, receiveNetwork, amount 
 						</div>
 					</div>
 				</div>
+				// Real radios so the choice submits without JS too. Hidden in
+				// "Receive exact" mode, which is always fixed-rate.
+				<fieldset class="swap-rate" id="swap-rate">
+					<legend class="swap-rate__label">{ t(ctx, "swap.rate.label") }</legend>
+					<div class="swap-rate__options">
+						<label>
+							<input type="radio" name="rate" value="float" checked/>
+							<span>{ t(ctx, "swap.rate.float") }</span>
+						</label>
+						<label>
+							<input type="radio" name="rate" value="fixed"/>
+							<span>{ t(ctx, "swap.rate.fixed") }</span>
+						</label>
+					</div>
+					<p class="swap-rate__hint" data-rate="float">{ t(ctx, "swap.rate.float_hint") }</p>
+					<p class="swap-rate__hint" data-rate="fixed">{ t(ctx, "swap.rate.fixed_hint") }</p>
+				</fieldset>
 				<p class="swap-nojs-hint cg-nojs-only">{ t(ctx, "swap.nojs_hint") } <code>usdt(tron)</code> / <code>usdc(sol)</code>.</p>
 				<input type="hidden" id="network-send" name="network1" value={ send.Network }/>
 				<input type="hidden" id="network-receive" name="network2" value={ receive.Network }/>

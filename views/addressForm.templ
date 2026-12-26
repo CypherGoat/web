@@ -22,7 +22,7 @@ import (
 	"strings"
 )
 
-templ AddressForm(estimate api.Estimate, err bool, mode string, estimateId int) {
+templ AddressForm(estimate api.Estimate, err bool, mode string, estimateId int, fixed bool) {
 	// In pay mode the handler stores the two amounts the other way round;
 	// these name them for display only.
 	{{ sendAmount := estimate.SendAmount }}
@@ -53,21 +53,21 @@ templ AddressForm(estimate api.Estimate, err bool, mode string, estimateId int) 
 					@summaryRow(t(ctx, "swap.you_send")) {
 						@coinAmount(FormatFloat(sendAmount), estimate.Coin1, estimate.Network1)
 					}
-					@summaryRow(receiveLabel(ctx, mode)) {
+					@summaryRow(receiveLabel(ctx, mode, fixed)) {
 						if err {
 							<span class="flow-ticker">{ strings.ToUpper(estimate.Coin2) }</span>
 							if note := CoinNetworkNote(estimate.Coin2, estimate.Network2); note != "" {
 								<span class="flow-network">{ note }</span>
 							}
 						} else {
-							@coinAmount(FormatAmount(receiveAmount), estimate.Coin2, estimate.Network2)
+							@estCoinAmount(mode != "pay" && !fixed, FormatAmount(receiveAmount), estimate.Coin2, estimate.Network2)
 						}
 					}
 					@summaryRow(t(ctx, "addr.exchange")) {
 						<a href={ templ.URL(l(ctx, "/exchange/"+strings.ToLower(estimate.ExchangeName))) } target="_blank" rel="noopener" class="flow-ticker">{ estimate.ExchangeName }</a>
 					}
 					@summaryRow(t(ctx, "addr.rate")) {
-						@rateTypeChip(mode == "pay")
+						@rateTypeChip(mode == "pay" || fixed)
 					}
 					if estimate.CGSAmount != "" {
 						@summaryRow(t(ctx, "addr.insurance")) {
@@ -87,6 +87,9 @@ templ AddressForm(estimate api.Estimate, err bool, mode string, estimateId int) 
 					<input type="hidden" name="network2" value={ estimate.Network2 }/>
 					<input type="hidden" name="mode" value={ mode }/>
 					<input type="hidden" name="estimateid" value={ fmt.Sprintf("%d", estimateId) }/>
+					if fixed {
+						<input type="hidden" name="rate" value="fixed"/>
+					}
 					@addressField(estimate.Coin2, estimate.Network2)
 					if strings.ToLower(estimate.ExchangeName) == "thorchain" {
 						<div class="cg-callout cg-callout--warning flow-section">
@@ -109,9 +112,12 @@ templ AddressForm(estimate api.Estimate, err bool, mode string, estimateId int) 
 	}
 }
 
-func receiveLabel(ctx context.Context, mode string) string {
+func receiveLabel(ctx context.Context, mode string, fixed bool) string {
 	if mode == "pay" {
 		return t(ctx, "swap.you_get_exact")
+	}
+	if fixed {
+		return t(ctx, "swap.you_get_fixed")
 	}
 	return t(ctx, "swap.you_get")
 }

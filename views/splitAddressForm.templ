@@ -44,15 +44,15 @@ templ SplitAddressForm(coin1, coin2, network1, network2 string, split api.SplitS
                         @coinAmount(FormatFloat(split.Part1.SendAmount + split.Part2.SendAmount), coin1, network1)
                     }
                     @summaryRow("You get (estimated)") {
-                        @coinAmount(FormatAmount(split.TotalReceive), coin2, network2)
+                        @estCoinAmount(true, FormatAmount(split.TotalReceive), coin2, network2)
                     }
                     @summaryRow("Rate") {
                         @rateTypeChip(false)
                     }
                 </dl>
                 <div class="flow-legs">
-                    <div><strong>{ split.Part1.Exchange }</strong> · { FormatFloat(split.Part1.SendAmount) } { strings.ToUpper(coin1) } → { FormatAmount(split.Part1.ReceiveAmount) } { strings.ToUpper(coin2) }</div>
-                    <div><strong>{ split.Part2.Exchange }</strong> · { FormatFloat(split.Part2.SendAmount) } { strings.ToUpper(coin1) } → { FormatAmount(split.Part2.ReceiveAmount) } { strings.ToUpper(coin2) }</div>
+                    <div><strong>{ split.Part1.Exchange }</strong> · { FormatFloat(split.Part1.SendAmount) } { strings.ToUpper(coin1) } → @approxNum(true, FormatAmount(split.Part1.ReceiveAmount)) { strings.ToUpper(coin2) }</div>
+                    <div><strong>{ split.Part2.Exchange }</strong> · { FormatFloat(split.Part2.SendAmount) } { strings.ToUpper(coin1) } → @approxNum(true, FormatAmount(split.Part2.ReceiveAmount)) { strings.ToUpper(coin2) }</div>
                 </div>
                 <div class="cg-callout cg-callout--info flow-section">
                     <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm-1.75 2.5a.75.75 0 0 0 0 1.5h.25v3.25a.75.75 0 0 0 1.5 0V9.25a.75.75 0 0 0-.75-.75h-1Z" clip-rule="evenodd"></path></svg>

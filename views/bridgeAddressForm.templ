@@ -44,15 +44,15 @@ templ BridgeAddressForm(coin1, coin2, network1, network2 string, quote api.Bridg
                         @coinAmount(FormatFloat(quote.Leg1.SendAmount), coin1, network1)
                     }
                     @summaryRow("You get (estimated)") {
-                        @coinAmount(FormatAmount(quote.EstimatedReceive), coin2, network2)
+                        @estCoinAmount(true, FormatAmount(quote.EstimatedReceive), coin2, network2)
                     }
                     @summaryRow("Rate") {
                         @rateTypeChip(false)
                     }
                 </dl>
                 <div class="flow-legs">
-                    <div><strong>{ quote.Leg1.Exchange }</strong> · { FormatFloat(quote.Leg1.SendAmount) } { strings.ToUpper(coin1) } → { FormatAmount(quote.Leg1.ReceiveAmount) } XMR</div>
-                    <div><strong>{ quote.Leg2.Exchange }</strong> · { FormatAmount(quote.Leg2.SendAmount) } XMR → { FormatAmount(quote.Leg2.ReceiveAmount) } { strings.ToUpper(coin2) }</div>
+                    <div><strong>{ quote.Leg1.Exchange }</strong> · { FormatFloat(quote.Leg1.SendAmount) } { strings.ToUpper(coin1) } → @approxNum(true, FormatAmount(quote.Leg1.ReceiveAmount)) XMR</div>
+                    <div><strong>{ quote.Leg2.Exchange }</strong> · { FormatAmount(quote.Leg2.SendAmount) } XMR → @approxNum(true, FormatAmount(quote.Leg2.ReceiveAmount)) { strings.ToUpper(coin2) }</div>
                 </div>
                 <div class="cg-callout cg-callout--info flow-section">
                     <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0Zm-1.75 2.5a.75.75 0 0 0 0 1.5h.25v3.25a.75.75 0 0 0 1.5 0V9.25a.75.75 0 0 0-.75-.75h-1Z" clip-rule="evenodd"></path></svg>

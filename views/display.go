@@ -333,3 +333,28 @@ func boolAttr(b bool) string {
 	}
 	return "false"
 }
+
+// bridgeIndex is where the Private Route row goes among the direct quotes:
+// before the first one that pays less. -1 when there is no route.
+func bridgeIndex(bridge *api.BridgeQuote, offers api.Estimates) int {
+	if bridge == nil {
+		return -1
+	}
+	for i, o := range offers.Results {
+		if o.SendAmount != 0 && o.ReceiveAmount < bridge.EstimatedReceive {
+			return i
+		}
+	}
+	return len(offers.Results)
+}
+
+// bridgeDelta is how much less the Private Route pays than the best direct
+// quote, e.g. "−0.55%". "" when it pays as much or more.
+func bridgeDelta(ctx context.Context, bridge *api.BridgeQuote, offers api.Estimates) string {
+	best, _, count := quoteRange(offers, "swap")
+	v := bridge.EstimatedReceive
+	if count == 0 || best <= 0 || v <= 0 || v >= best {
+		return ""
+	}
+	return tf(ctx, "quote.delta.swap", (best-v)/best*100)
+}

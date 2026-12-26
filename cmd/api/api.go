@@ -18,6 +18,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -40,6 +41,10 @@ var LargeTradeAPIKey = getEnv("LARGE_TRADE_API_KEY", "")
 // defaultLargeTradeThresholdUSD is used when LARGE_TRADE_THRESHOLD_USD is
 // unset or invalid.
 const defaultLargeTradeThresholdUSD = 15000
+
+// ErrFixedUnavailable means fixed-rate was asked for but the API did not
+// confirm it. Its text is matched by static/js/swap.js.
+var ErrFixedUnavailable = errors.New("fixed-rate swaps are not available right now")
 
 func getEnv(key, defaultValue string) string {
 	value := os.Getenv(key)
@@ -70,6 +75,9 @@ type Estimates struct {
 	TradeValue_btc  float64
 	CGSinStable     bool `json:"CGSinStable"`
 	EstimateId      int  `json:"estimateId,omitempty"`
+	// Fixed is true when these are fixed-rate quotes (?fixed=true): each
+	// amount is locked by the exchange when the swap is created.
+	Fixed bool `json:"-"`
 	// Set by the web layer for template use.
 	Coin1    string
 	Coin2    string
@@ -158,6 +166,15 @@ type Transaction struct {
 	Memo               string    `json:"Memo,omitempty"`
 	IsPayment          bool      `json:"payment,omitempty"`
 	EstimateId         int       `json:"estimateId,omitempty"`
+	// BridgeLeg is 1 or 2 for a leg of a Private Route trade (0 otherwise);
+	// BridgePeer is the other leg's CGID. Leg 2 is funded by leg 1, so it
+	// must never be shown as something to deposit into.
+	BridgeLeg  int    `json:"BridgeLeg,omitempty"`
+	BridgePeer string `json:"BridgePeer,omitempty"`
+	// FixedRate marks a forward swap created at a fixed rate: ReceiveAmount
+	// is locked for SendAmount. Payment trades are fixed too but keep this
+	// false; check IsPayment as well.
+	FixedRate bool `json:"FixedRate,omitempty"`
 }
 
 func SendRequest(url string) ([]byte, error) {
@@ -193,13 +210,10 @@ func SendRequest(url string) ([]byte, error) {
 	return data, nil
 }
 
-func FetchEstimateFromAPI(coin1, coin2 string, amount float64, best bool, network1, network2 string) (Estimates, error) {
-	var url string
-	if best {
-		url = fmt.Sprintf("%s/estimate?coin1=%s&coin2=%s&amount=%f&network1=%s&network2=%s&best=true", URL, coin1, coin2, amount, network1, network2)
-	} else {
-		url = fmt.Sprintf("%s/estimate?coin1=%s&coin2=%s&amount=%f&network1=%s&network2=%s&best=false", URL, coin1, coin2, amount, network1, network2)
-	}
+// FetchEstimateFromAPI fetches floating-rate quotes, or with fixed only the
+// providers that can lock a rate.
+func FetchEstimateFromAPI(coin1, coin2 string, amount float64, best bool, network1, network2 string, fixed bool) (Estimates, error) {
+	url := fmt.Sprintf("%s/estimate?coin1=%s&coin2=%s&amount=%f&network1=%s&network2=%s&best=%t&fixed=%t", URL, coin1, coin2, amount, network1, network2, best, fixed)
 
 	data, err := SendRequest(url)
 	if err != nil {
@@ -218,6 +232,7 @@ func FetchEstimateFromAPI(coin1, coin2 string, amount float64, best bool, networ
 
 	type ApiResponse struct {
 		Rates Estimates `json:"rates"`
+		Fixed bool      `json:"fixed"`
 	}
 
 	var result ApiResponse
@@ -226,6 +241,12 @@ func FetchEstimateFromAPI(coin1, coin2 string, amount float64, best bool, networ
 		return Estimates{}, err
 	}
 
+	// An API without fixed-rate support ignores the parameter and returns
+	// floating quotes; never show those as fixed.
+	if fixed && !result.Fixed {
+		return Estimates{}, ErrFixedUnavailable
+	}
+	result.Rates.Fixed = result.Fixed
 	sort.Slice(result.Rates.Results, func(i, j int) bool {
 		return result.Rates.Results[i].ReceiveAmount > result.Rates.Results[j].ReceiveAmount
 	})
@@ -288,7 +309,9 @@ func FetchPaymentEstimateFromAPI(coin1, coin2 string, amount float64, network1, 
 	return result.Rates, nil
 }
 
-func CreateTradeFromAPI(coin1, coin2 string, amount float64, address, partner string, network1, network2, affiliate string, info Info, source string, estimateId int) (error, Transaction) {
+// CreateTradeFromAPI creates a forward swap. With fixed the API creates a
+// fixed-rate order and fails rather than fall back to a floating one.
+func CreateTradeFromAPI(coin1, coin2 string, amount float64, address, partner string, network1, network2, affiliate string, info Info, source string, estimateId int, fixed bool) (error, Transaction) {
 	params := url.Values{}
 	params.Add("coin1", coin1)
 	params.Add("coin2", coin2)
@@ -303,6 +326,9 @@ func CreateTradeFromAPI(coin1, coin2 string, amount float64, address, partner st
 	params.Add("lang", info.LangList)
 
 	params.Add("source", source)
+	if fixed {
+		params.Add("fixed", "true")
+	}
 
 	if estimateId > 0 {
 		params.Add("estimateid", fmt.Sprintf("%d", estimateId))
@@ -329,6 +355,11 @@ func CreateTradeFromAPI(coin1, coin2 string, amount float64, address, partner st
 	transaction.Network1 = network1
 	transaction.Network2 = network2
 	transaction.IsPayment = false
+	// Only the API's word counts: an API without fixed-rate support would
+	// have ignored the parameter and created a floating order.
+	if fixed && !transaction.FixedRate {
+		return ErrFixedUnavailable, Transaction{}
+	}
 
 	// In swap mode, 'amount' is what user wants to send
 	if transaction.SendAmount == 0 || transaction.SendAmount == 1.0 {
@@ -540,6 +571,11 @@ type BridgeQuote struct {
 	Leg1             BridgeLeg `json:"leg1"`
 	Leg2             BridgeLeg `json:"leg2"`
 	EstimatedReceive float64   `json:"estimated_receive"`
+
+	// Display-only, set by the web handler: the stricter KYC score of the
+	// two legs' exchanges, and whether either one logs the user's IP.
+	KYCScore int  `json:"-"`
+	Log      bool `json:"-"`
 }
 
 // FetchBridgeEstimateFromAPI returns the best two-leg Private Route quote
@@ -603,8 +639,25 @@ func CreateBridgeTradeFromAPI(coin1, coin2, network1, network2, address string, 
 		return nil, err
 	}
 
+	// Backfill the pair for each leg: not every exchange integration sets it.
 	t1 := raw.Transaction1
+	if t1.Coin1 == "" {
+		t1.Coin1, t1.Network1 = coin1, network1
+	}
+	if t1.Coin2 == "" {
+		t1.Coin2, t1.Network2 = "xmr", "xmr"
+	}
+	if t1.SendAmount == 0 {
+		t1.SendAmount = amount
+	}
+
 	t2 := raw.Transaction2
+	if t2.Coin1 == "" {
+		t2.Coin1, t2.Network1 = "xmr", "xmr"
+	}
+	if t2.Coin2 == "" {
+		t2.Coin2, t2.Network2 = coin2, network2
+	}
 
 	return &BridgeTradeResult{
 		Transaction1:  t1,

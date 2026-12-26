@@ -222,7 +222,7 @@ templ txMainCard(t api.Transaction, cgPay bool, primary bool) {
 				<span class="tx-amount__ticker">{ strings.ToUpper(t.Coin1) }</span>
 				<button type="button" class="cg-btn cg-btn--sm cg-copy" data-copy={ FormatFloat(t.SendAmount) } aria-label="Copy amount"><span class="cg-copy__label">Copy amount</span></button>
 			</div>
-			if t.IsPayment {
+			if t.IsPayment || t.FixedRate {
 				<p class="flow-network-warn" style="margin-top:0.5rem">
 					<svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1a4.5 4.5 0 0 0-4.5 4.5V8H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 7V5.5a3 3 0 1 0-6 0V8h6Z" clip-rule="evenodd"></path></svg>
 					<span><strong>Fixed rate: send exactly this amount.</strong> A different amount may delay or refund the swap.</span>
@@ -279,7 +279,7 @@ templ txMainCard(t api.Transaction, cgPay bool, primary bool) {
 					@coinAmount(FormatFloat(t.SendAmount), t.Coin1, t.Network1)
 				}
 				@summaryRow(txReceiveLabel(t, cgPay)) {
-					@coinAmount(FormatAmount(txReceiveAmount(t)), t.Coin2, t.Network2)
+					@estCoinAmount(txReceiveEstimated(t), FormatAmount(txReceiveAmount(t)), t.Coin2, t.Network2)
 				}
 			</dl>
 		}
@@ -293,11 +293,17 @@ func txSentLabel(st CGStatus) string {
 	return "You sent"
 }
 
+// txReceiveEstimated: the receive amount is a floating-rate estimate, not
+// what was delivered or locked.
+func txReceiveEstimated(t api.Transaction) bool {
+	return !(TxStatus(t) == StatusCompleted || t.IsPayment || t.FixedRate)
+}
+
 func txReceiveLabel(t api.Transaction, cgPay bool) string {
 	if cgPay {
 		return "They receive"
 	}
-	if TxStatus(t) == StatusCompleted || t.IsPayment {
+	if !txReceiveEstimated(t) {
 		return "You receive"
 	}
 	return "You get (estimated)"
@@ -356,7 +362,7 @@ templ txDetails(t api.Transaction, cgPay bool) {
 					@coinAmount(FormatFloat(t.SendAmount), t.Coin1, t.Network1)
 				}
 				@summaryRow(txReceiveLabel(t, cgPay)) {
-					@coinAmount(FormatAmount(txReceiveAmount(t)), t.Coin2, t.Network2)
+					@estCoinAmount(txReceiveEstimated(t), FormatAmount(txReceiveAmount(t)), t.Coin2, t.Network2)
 				}
 				@summaryRow("Exchange") {
 					if txHasTrackLink(t) {

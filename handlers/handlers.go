@@ -362,6 +362,22 @@ var blockedExchangesForAnonymousNetworks = map[string]bool{
 	"nanswap":    true,
 }
 
+// tradeInfo builds the client info sent to the API with a new trade. The IP,
+// User-Agent and Accept-Language are only included when one of the exchanges
+// requires them, on clearnet, Tor and I2P alike.
+func tradeInfo(c echo.Context, partners ...string) api.Info {
+	for _, partner := range partners {
+		if exchangeData, ok := exchangeInfo[strings.ToLower(partner)]; ok && exchangeData.RequireIP {
+			return api.Info{
+				IP:        c.RealIP(),
+				UserAgent: c.Request().Header.Get("User-Agent"),
+				LangList:  c.Request().Header.Get("Accept-Language"),
+			}
+		}
+	}
+	return api.Info{}
+}
+
 func isExchangeBlocked(exchangeName string, isAnonymousNetwork bool) bool {
 	if !isAnonymousNetwork {
 		return false
@@ -409,7 +425,7 @@ var exchangeInfo = map[string]ExchangeInfo{
 	"wizardswap":   {"/exchanges/wizardswap.png", "", false},
 	"stealthex":    {"/exchanges/stealthex.svg", "/exchanges/no-text/stealthex.png", true},
 	"exolix":       {"/exchanges/exolix.png", "/exchanges/no-text/exolix.png", true},
-	"swapuz":       {"/exchanges/swapuz.svg", "/exchanges/no-text/swapuz.png", false},
+	"swapuz":       {"/exchanges/swapuz.svg", "/exchanges/no-text/swapuz.png", true},
 	"bitcoinvn":    {"/exchanges/bitcoinvn.png", "/exchanges/no-text/bitcoinvn.png", false},
 	"xgram":        {"/exchanges/xgram.svg", "", true},
 	"pegasusswap":  {"/exchanges/pegasusswap.png", "", false},
@@ -426,7 +442,6 @@ var exchangeInfo = map[string]ExchangeInfo{
 	"ccecash":      {"/exchanges/ccecash.svg", "/exchanges/no-text/ccecash.png", false},
 	"baltex":       {"/exchanges/baltex.svg", "/exchanges/no-text/baltex.svg", false},
 	"swaponix":     {"/exchanges/swaponix.png", "/exchanges/no-text/swaponix.png", false},
-	"xmr2cex":      {"/exchanges/xmr2cex.png", "", false},
 	"fuguswap":     {"/exchanges/fuguswap.svg", "", false},
 	"priamex":      {"/exchanges/priamex.png", "/exchanges/no-text/priamex.png", false},
 	"mobit":        {"/exchanges/mobit.jpg", "", false},
@@ -458,6 +473,9 @@ func EstimateHandler(c echo.Context) error {
 	network1 := c.QueryParam("network1")
 	network2 := c.QueryParam("network2")
 	mode := c.QueryParam("mode")
+	// Payment mode is fixed by construction; rate only picks between
+	// floating and fixed for forward swaps.
+	fixed := mode != "pay" && c.QueryParam("rate") == "fixed"
 
 	nojs := c.QueryParam("nojs")
 
@@ -490,18 +508,18 @@ func EstimateHandler(c echo.Context) error {
 
 		amountFloat := amount
 		if err != nil {
-			return views.EstimateTempl(err.Error(), []api.Estimate{}, "", baseQuery, 0).Render(c.Request().Context(), c.Response())
+			return views.EstimateTempl(err.Error(), []api.Estimate{}, "", baseQuery, 0, fixed).Render(c.Request().Context(), c.Response())
 		}
 		if amountFloat == 0 {
-			return views.EstimateTempl("amount can't be zero", []api.Estimate{}, "", baseQuery, 0).Render(c.Request().Context(), c.Response())
+			return views.EstimateTempl("amount can't be zero", []api.Estimate{}, "", baseQuery, 0, fixed).Render(c.Request().Context(), c.Response())
 		}
 
 		coin1Ticker, network1 := parseCoinValue(coin1)
 		coin2Ticker, network2 := parseCoinValue(coin2)
 
-		estimates, err := api.FetchEstimateFromAPI(coin1Ticker, coin2Ticker, amountFloat, false, network1, network2)
+		estimates, err := api.FetchEstimateFromAPI(coin1Ticker, coin2Ticker, amountFloat, false, network1, network2, fixed)
 		if err != nil {
-			return views.EstimateTempl(err.Error(), []api.Estimate{}, "", baseQuery, 0).Render(c.Request().Context(), c.Response())
+			return views.EstimateTempl(err.Error(), []api.Estimate{}, "", baseQuery, 0, fixed).Render(c.Request().Context(), c.Response())
 		}
 
 		isAnonymousNetwork, _ := c.Get("isAnonymousNetwork").(bool)
@@ -551,7 +569,7 @@ func EstimateHandler(c echo.Context) error {
 			})
 		}
 
-		return views.EstimateTempl("", estimates.Results, sorting, baseQuery, estimates.EstimateId).Render(c.Request().Context(), c.Response())
+		return views.EstimateTempl("", estimates.Results, sorting, baseQuery, estimates.EstimateId, fixed).Render(c.Request().Context(), c.Response())
 	}
 
 	var estimates api.Estimates
@@ -566,23 +584,46 @@ func EstimateHandler(c echo.Context) error {
 		type splitPairResult struct {
 			rate, kyc0 *api.SplitSuggestion
 		}
-		normalSplitCh := make(chan splitPairResult, 1)
-		go func() {
-			r, k, _ := api.FetchSplitEstimatesFromAPI(coin1, coin2, amount, network1, network2, false)
-			normalSplitCh <- splitPairResult{r, k}
-		}()
+		// Split and Private Route trades run at floating rates, so a
+		// fixed-rate request asks for neither.
+		var normalSplitCh chan splitPairResult
+		if !fixed {
+			normalSplitCh = make(chan splitPairResult, 1)
+			go func() {
+				r, k, _ := api.FetchSplitEstimatesFromAPI(coin1, coin2, amount, network1, network2, false)
+				normalSplitCh <- splitPairResult{r, k}
+			}()
+		}
 
-		estimates, err = api.FetchEstimateFromAPI(coin1, coin2, amount, false, network1, network2)
+		// Private Route (coin1 -> XMR -> coin2) quote, also concurrent.
+		// Not offered for XMR pairs: a direct swap already covers those.
+		var bridgeCh chan *api.BridgeQuote
+		if !fixed && !strings.EqualFold(coin1, "xmr") && !strings.EqualFold(coin2, "xmr") {
+			bridgeCh = make(chan *api.BridgeQuote, 1)
+			go func() {
+				q, err := api.FetchBridgeEstimateFromAPI(coin1, coin2, network1, network2, amount)
+				if err != nil || q == nil || q.EstimatedReceive <= 0 {
+					q = nil
+				}
+				bridgeCh <- q
+			}()
+		}
+
+		estimates, err = api.FetchEstimateFromAPI(coin1, coin2, amount, false, network1, network2, fixed)
 		if err != nil {
 			return c.JSON(http.StatusInternalServerError, fmt.Sprintf("%s", err.Error()))
 		}
 
+		// One shared deadline for the side quotes (split, private route), so
+		// waiting on one doesn't add to the time spent waiting on the other.
+		sideDeadline := time.Now().Add(8 * time.Second)
+
 		var rateSplit, kycSplit *api.SplitSuggestion
-		if estimates.TradeValue_btc >= 0.7 {
+		if normalSplitCh != nil && estimates.TradeValue_btc >= 0.7 {
 			select {
 			case p := <-normalSplitCh:
 				rateSplit, kycSplit = p.rate, p.kyc0
-			case <-time.After(8 * time.Second):
+			case <-time.After(time.Until(sideDeadline)):
 			}
 
 			// For large trades (>=10 BTC) force a split even with no rate gain.
@@ -598,6 +639,20 @@ func EstimateHandler(c echo.Context) error {
 			}
 		}
 
+		var bridge *api.BridgeQuote
+		if bridgeCh != nil {
+			// Take a quote that is already in first: with the deadline passed,
+			// a two-way select would pick at random between the two.
+			select {
+			case bridge = <-bridgeCh:
+			default:
+				select {
+				case bridge = <-bridgeCh:
+				case <-time.After(time.Until(sideDeadline)):
+				}
+			}
+		}
+
 		estimates.Coin1 = coin1
 		estimates.Coin2 = coin2
 		estimates.Amount = amount
@@ -605,6 +660,7 @@ func EstimateHandler(c echo.Context) error {
 		estimates.Network2 = network2
 
 		isAnonymousNetwork, _ := c.Get("isAnonymousNetwork").(bool)
+		bridge = decorateBridgeQuote(bridge, isAnonymousNetwork)
 		value_btc := estimates.TradeValue_btc
 		value_usd := estimates.TradeValue_fiat
 		for i := range estimates.Results {
@@ -631,7 +687,7 @@ func EstimateHandler(c echo.Context) error {
 			estimates.Results[i].Log = exchangeInfo[name].RequireIP
 			estimates.Results[i].Blocked = isExchangeBlocked(estimates.Results[i].ExchangeName, isAnonymousNetwork)
 		}
-		return views.EstimateCard(estimates, mode, rateSplit, kycSplit, nil).Render(c.Request().Context(), c.Response())
+		return views.EstimateCard(estimates, mode, rateSplit, kycSplit, bridge).Render(c.Request().Context(), c.Response())
 	}
 
 	isAnonymousNetwork, _ := c.Get("isAnonymousNetwork").(bool)
@@ -694,6 +750,7 @@ func Step2Handler(c echo.Context) error {
 	if estimateIdStr != "" {
 		estimateId, _ = strconv.Atoi(estimateIdStr)
 	}
+	fixed := mode != "pay" && c.QueryParam("rate") == "fixed"
 
 	var estimate api.Estimate
 	estimate.Coin1 = coin1
@@ -722,7 +779,7 @@ func Step2Handler(c echo.Context) error {
 		estimate.ImageURL = info.ImageURL
 	}
 
-	return views.AddressForm(estimate, false, mode, estimateId).Render(c.Request().Context(), c.Response())
+	return views.AddressForm(estimate, false, mode, estimateId, fixed).Render(c.Request().Context(), c.Response())
 }
 
 func Step3Handler(c echo.Context) error {
@@ -738,6 +795,7 @@ func Step3Handler(c echo.Context) error {
 	partner := c.QueryParam("partner")
 	address := c.QueryParam("address")
 	mode := c.QueryParam("mode")
+	fixed := mode != "pay" && c.QueryParam("rate") == "fixed"
 
 	estimateIdStr := c.QueryParam("estimateid")
 	estimateId := 0
@@ -745,24 +803,7 @@ func Step3Handler(c echo.Context) error {
 		estimateId, _ = strconv.Atoi(estimateIdStr)
 	}
 
-	info := api.Info{
-		IP:        "",
-		UserAgent: "",
-		LangList:  "",
-	}
-	partnerLower := strings.ToLower(partner)
-
-	if exchangeData, ok := exchangeInfo[partnerLower]; ok && exchangeData.RequireIP {
-		ip := c.RealIP()
-		userAgent := c.Request().Header.Get("User-Agent")
-		langList := c.Request().Header.Get("Accept-Language")
-
-		info = api.Info{
-			IP:        ip,
-			UserAgent: userAgent,
-			LangList:  langList,
-		}
-	}
+	info := tradeInfo(c, partner)
 
 	affiliate := ""
 	affiliateCookie, err := c.Cookie("affiliate")
@@ -785,7 +826,7 @@ func Step3Handler(c echo.Context) error {
 		err, transaction = api.CreatePaymentFromAPI(coin1, coin2, amount, address, partner, network1, network2, affiliate, info, source, estimateId)
 	} else {
 		// In swap mode, 'amount' is what the user wants to send
-		err, transaction = api.CreateTradeFromAPI(coin1, coin2, amount, address, partner, network1, network2, affiliate, info, source, estimateId)
+		err, transaction = api.CreateTradeFromAPI(coin1, coin2, amount, address, partner, network1, network2, affiliate, info, source, estimateId, fixed)
 	}
 
 	if err != nil || transaction.Id == "" {
@@ -798,7 +839,7 @@ func Step3Handler(c echo.Context) error {
 		estimate.Network1 = network1
 		estimate.Network2 = network2
 
-		return views.AddressForm(estimate, true, mode, estimateId).Render(c.Request().Context(), c.Response())
+		return views.AddressForm(estimate, true, mode, estimateId, fixed).Render(c.Request().Context(), c.Response())
 	}
 
 	return i18n.Redirect(c, http.StatusSeeOther, "/transaction/"+transaction.CGID)
@@ -887,19 +928,11 @@ func SplitStep3Handler(c echo.Context) error {
 		TotalReceive: receive1 + receive2,
 	}
 
-	info := api.Info{}
+	info := tradeInfo(c, partner1, partner2)
 	isAnonymousNetwork, _ := c.Get("isAnonymousNetwork").(bool)
 	source := "clearnet-main"
 	if isAnonymousNetwork {
 		source = "anonnet"
-	}
-	for _, partner := range []string{partner1, partner2} {
-		if exchangeData, ok := exchangeInfo[strings.ToLower(partner)]; ok && exchangeData.RequireIP {
-			info.IP = c.RealIP()
-			info.UserAgent = c.Request().Header.Get("User-Agent")
-			info.LangList = c.Request().Header.Get("Accept-Language")
-			break
-		}
 	}
 
 	affiliate := ""
@@ -928,12 +961,185 @@ func SplitStep3Handler(c echo.Context) error {
 	return views.SplitTransactionPage(result.Transaction1, result.Transaction2, split, result.Leg1Error, result.Leg2Error).Render(c.Request().Context(), c.Response())
 }
 
+// unknownExchangeKYC is assumed for an exchange missing from ExchangesList:
+// the strictest tier, so an unknown leg never makes a route look private.
+const unknownExchangeKYC = 2
+
+func exchangeKYCScore(name string) int {
+	for _, ex := range views.ExchangesList {
+		if strings.EqualFold(ex.ShortCode, name) {
+			return ex.KYCScore
+		}
+	}
+	return unknownExchangeKYC
+}
+
+// decorateBridgeQuote sets the display fields of a Private Route quote so it
+// can sit in the quote list like any provider: its KYC score is the stricter
+// of the two legs. Returns nil when either leg's exchange is blocked for this
+// visitor, since the route could not be created.
+func decorateBridgeQuote(q *api.BridgeQuote, isAnonymousNetwork bool) *api.BridgeQuote {
+	if q == nil {
+		return nil
+	}
+	for _, ex := range []string{q.Leg1.Exchange, q.Leg2.Exchange} {
+		if isExchangeBlocked(ex, isAnonymousNetwork) {
+			return nil
+		}
+		if k := exchangeKYCScore(ex); k > q.KYCScore {
+			q.KYCScore = k
+		}
+		if exchangeInfo[strings.ToLower(ex)].RequireIP {
+			q.Log = true
+		}
+	}
+	return q
+}
+
+// parseBridgeQuote rebuilds the quoted Private Route from the query string
+// carried through step 2 and step 3.
+func parseBridgeQuote(c echo.Context) (api.BridgeQuote, error) {
+	coin1 := c.QueryParam("coin1")
+	coin2 := c.QueryParam("coin2")
+	exchange1 := c.QueryParam("exchange1")
+	exchange2 := c.QueryParam("exchange2")
+
+	if coin1 == "" || coin2 == "" || c.QueryParam("network1") == "" || c.QueryParam("network2") == "" {
+		return api.BridgeQuote{}, fmt.Errorf("coin1, coin2, network1 and network2 are required")
+	}
+	if strings.EqualFold(coin1, "xmr") || strings.EqualFold(coin2, "xmr") {
+		return api.BridgeQuote{}, fmt.Errorf("private route is not available for XMR pairs")
+	}
+	if exchange1 == "" || exchange2 == "" {
+		return api.BridgeQuote{}, fmt.Errorf("exchange1 and exchange2 are required")
+	}
+	if strings.EqualFold(exchange1, exchange2) {
+		return api.BridgeQuote{}, fmt.Errorf("exchange1 and exchange2 must be different exchanges")
+	}
+
+	parse := func(name string) (float64, error) {
+		v, err := strconv.ParseFloat(c.QueryParam(name), 64)
+		if err != nil || v <= 0 || math.IsInf(v, 0) || math.IsNaN(v) {
+			return 0, fmt.Errorf("error parsing %s", name)
+		}
+		return v, nil
+	}
+	amount, err := parse("amount")
+	if err != nil {
+		return api.BridgeQuote{}, err
+	}
+	xmrAmount, err := parse("xmramount")
+	if err != nil {
+		return api.BridgeQuote{}, err
+	}
+	finalAmount, err := parse("finalamount")
+	if err != nil {
+		return api.BridgeQuote{}, err
+	}
+
+	return api.BridgeQuote{
+		Leg1: api.BridgeLeg{
+			Exchange: exchange1, Coin1: coin1, Coin2: "xmr",
+			SendAmount: amount, ReceiveAmount: xmrAmount,
+		},
+		Leg2: api.BridgeLeg{
+			Exchange: exchange2, Coin1: "xmr", Coin2: coin2,
+			SendAmount: xmrAmount, ReceiveAmount: finalAmount,
+		},
+		EstimatedReceive: finalAmount,
+	}, nil
+}
+
 func BridgeStep2Handler(c echo.Context) error {
-	return c.NoContent(http.StatusNotFound)
+	quote, err := parseBridgeQuote(c)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, err.Error())
+	}
+	return views.BridgeAddressForm(
+		c.QueryParam("coin1"), c.QueryParam("coin2"),
+		c.QueryParam("network1"), c.QueryParam("network2"),
+		quote, c.QueryParam("estimateid"), false,
+	).Render(c.Request().Context(), c.Response())
 }
 
 func BridgeStep3Handler(c echo.Context) error {
-	return c.NoContent(http.StatusNotFound)
+	quote, err := parseBridgeQuote(c)
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, err.Error())
+	}
+	coin1 := c.QueryParam("coin1")
+	coin2 := c.QueryParam("coin2")
+	network1 := c.QueryParam("network1")
+	network2 := c.QueryParam("network2")
+	address := c.QueryParam("address")
+	estimateIdStr := c.QueryParam("estimateid")
+
+	if address == "" {
+		return views.BridgeAddressForm(coin1, coin2, network1, network2, quote, estimateIdStr, true).Render(c.Request().Context(), c.Response())
+	}
+
+	info := tradeInfo(c, quote.Leg1.Exchange, quote.Leg2.Exchange)
+
+	isAnonymousNetwork, _ := c.Get("isAnonymousNetwork").(bool)
+	source := "clearnet-main"
+	if isAnonymousNetwork {
+		source = "anonnet"
+	}
+
+	affiliate := ""
+	if cookie, err := c.Cookie("affiliate"); err == nil {
+		affiliate = cookie.Value
+	}
+
+	// Pin both legs to the exchanges the user was quoted.
+	result, apiErr := api.CreateBridgeTradeFromAPI(
+		coin1, coin2, network1, network2, address, quote.Leg1.SendAmount,
+		affiliate, quote.Leg1.Exchange, quote.Leg2.Exchange, source, info,
+	)
+	// Leg 1 holds the only deposit address: without it there is nothing the
+	// user can act on.
+	if apiErr != nil || result.Transaction1.CGID == "" || result.Transaction1.Address == "" {
+		return views.BridgeAddressForm(coin1, coin2, network1, network2, quote, estimateIdStr, true).Render(c.Request().Context(), c.Response())
+	}
+
+	// Redirect so a reload or back-and-resubmit can't create a second pair
+	// of orders, and the deposit page has a URL the user can return to.
+	return i18n.Redirect(c, http.StatusSeeOther, "/bridge/"+url.PathEscape(result.Transaction1.CGID))
+}
+
+// BridgeTransactionHandler shows a whole Private Route trade. id may be
+// either leg's CGID; the page is always addressed by leg 1.
+func BridgeTransactionHandler(c echo.Context) error {
+	id := c.Param("id")
+	notFound := func() error {
+		c.Response().Header().Set(echo.HeaderContentType, echo.MIMETextHTMLCharsetUTF8)
+		c.Response().WriteHeader(http.StatusNotFound)
+		return views.TrackPage("We couldn't find a swap with that ID. Check it and try again, or contact support.", id).Render(c.Request().Context(), c.Response())
+	}
+
+	err, tx := api.GetTransactionFromAPI(id)
+	if err != nil {
+		return notFound()
+	}
+	switch tx.BridgeLeg {
+	case 1:
+	case 2:
+		if tx.BridgePeer == "" {
+			return notFound()
+		}
+		return i18n.Redirect(c, http.StatusSeeOther, "/bridge/"+url.PathEscape(tx.BridgePeer))
+	default:
+		// Not a private route: the normal page is the right one.
+		return i18n.Redirect(c, http.StatusSeeOther, "/transaction/"+url.PathEscape(id))
+	}
+
+	var tx2 api.Transaction
+	if tx.BridgePeer != "" {
+		if err, t2 := api.GetTransactionFromAPI(tx.BridgePeer); err == nil && t2.BridgeLeg == 2 {
+			tx2 = t2
+		}
+	}
+	return views.BridgeTransactionPage(tx, tx2).Render(c.Request().Context(), c.Response())
 }
 
 func CGPayHandler(c echo.Context) error {
@@ -963,24 +1169,7 @@ func CGPayCreateHandler(c echo.Context) error {
 	partner := c.QueryParam("partner")
 	address := c.QueryParam("address")
 
-	info := api.Info{
-		IP:        "",
-		UserAgent: "",
-		LangList:  "",
-	}
-	partnerLower := strings.ToLower(partner)
-
-	if exchangeData, ok := exchangeInfo[partnerLower]; ok && exchangeData.RequireIP {
-		ip := c.RealIP()
-		userAgent := c.Request().Header.Get("User-Agent")
-		langList := c.Request().Header.Get("Accept-Language")
-
-		info = api.Info{
-			IP:        ip,
-			UserAgent: userAgent,
-			LangList:  langList,
-		}
-	}
+	info := tradeInfo(c, partner)
 
 	affiliate := ""
 	affiliateCookie, err := c.Cookie("affiliate")
@@ -1040,6 +1229,12 @@ func GetTransactionHandler(c echo.Context) error {
 		return views.TrackPage("We couldn't find a swap with that ID. Check it and try again, or contact support.", id).Render(c.Request().Context(), c.Response())
 	}
 
+	// Private Route legs have their own page: leg 2 is funded by leg 1, and
+	// the generic page would ask the user to deposit into it.
+	if transaction.BridgeLeg != 0 {
+		return i18n.Redirect(c, http.StatusSeeOther, "/bridge/"+url.PathEscape(id))
+	}
+
 	largeTradeCode := largeTradeInviteCode(transaction)
 	largeTradeEligible := !transaction.Done && largeTradeInviteEligible(transaction)
 
@@ -1065,13 +1260,13 @@ func largeTradeInviteCode(transaction api.Transaction) string {
 		return ""
 	}
 
-	estimates, err := api.FetchEstimateFromAPI(transaction.Coin1, transaction.Coin2, transaction.VerifiedSendAmount, false, transaction.Network1, transaction.Network2)
-	if err != nil || estimates.TradeValue_fiat < api.LargeTradeThresholdUSD() {
+	valueUSD, err := tradeValues.valueUSD(transaction, transaction.VerifiedSendAmount)
+	if err != nil || valueUSD < api.LargeTradeThresholdUSD() {
 		return ""
 	}
 
 	pair := strings.ToUpper(transaction.Coin1) + "/" + strings.ToUpper(transaction.Coin2)
-	code, err := api.RequestLargeTradeInvite(transaction.CGID, pair, transaction.DestinationAddress, estimates.TradeValue_fiat)
+	code, err := api.RequestLargeTradeInvite(transaction.CGID, pair, transaction.DestinationAddress, valueUSD)
 	if err != nil {
 		fmt.Printf("large trade invite: %v\n", err)
 		return ""
@@ -1092,19 +1287,17 @@ func largeTradeInviteEligible(transaction api.Transaction) bool {
 		fmt.Printf("large trade banner %s: no DestinationAddress on transaction from API\n", transaction.CGID)
 		return false
 	}
-	estimates, err := api.FetchEstimateFromAPI(transaction.Coin1, transaction.Coin2, transaction.SendAmount, false, transaction.Network1, transaction.Network2)
+	valueUSD, err := tradeValues.valueUSD(transaction, transaction.SendAmount)
 	if err != nil {
-		fmt.Printf("large trade banner %s: estimate failed: %v\n", transaction.CGID, err)
 		return false
 	}
-	if estimates.TradeValue_fiat < api.LargeTradeThresholdUSD() {
-		fmt.Printf("large trade banner %s: trade value $%.2f is below threshold $%.2f\n", transaction.CGID, estimates.TradeValue_fiat, api.LargeTradeThresholdUSD())
+	if valueUSD < api.LargeTradeThresholdUSD() {
 		return false
 	}
 	pair := strings.ToUpper(transaction.Coin1) + "/" + strings.ToUpper(transaction.Coin2)
-	ok := api.CheckLargeTradeInviteEligible(transaction.CGID, pair, transaction.DestinationAddress, estimates.TradeValue_fiat)
+	ok := api.CheckLargeTradeInviteEligible(transaction.CGID, pair, transaction.DestinationAddress, valueUSD)
 	if !ok {
-		fmt.Printf("large trade banner %s: Pro says not eligible (value $%.2f, pair %s)\n", transaction.CGID, estimates.TradeValue_fiat, pair)
+		fmt.Printf("large trade banner %s: Pro says not eligible (value $%.2f, pair %s)\n", transaction.CGID, valueUSD, pair)
 	}
 	return ok
 }
@@ -1968,7 +2161,7 @@ func TransactionReceiptGenerator(tx api.Transaction) ([]byte, error) {
 		pdf.Ln(6)
 	}
 
-	if tx.IsPayment {
+	if tx.IsPayment || tx.FixedRate {
 		pdf.SetFont("Arial", "I", 10)
 		pdf.SetTextColor(100, 100, 100)
 		pdf.Cell(55, 5, "")

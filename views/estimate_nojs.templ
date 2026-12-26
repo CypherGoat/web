@@ -22,8 +22,8 @@ import (
 
 // EstimateTempl is the no-JavaScript results page (Tor Browser "Safest",
 // JS disabled). Same quote rows as the HTMX list; sorting is done with links.
-templ EstimateTempl(errors string, estimate []api.Estimate, sort string, baseQuery string, estimateId int) {
-    {{ offers := api.Estimates{Results: estimate} }}
+templ EstimateTempl(errors string, estimate []api.Estimate, sort string, baseQuery string, estimateId int, fixed bool) {
+    {{ offers := api.Estimates{Results: estimate, Fixed: fixed} }}
     {{ _, _, usable := quoteRange(offers, "swap") }}
     @PageHeader(t(ctx, "nojs.title")) {
         <link rel="stylesheet" href={ assetURL("/static/css/swap.css") }/>
@@ -56,7 +56,7 @@ templ EstimateTempl(errors string, estimate []api.Estimate, sort string, baseQue
                 </div>
                 if usable > 0 {
                     <p class="quote-legend">
-                        <span>{ t(ctx, "quote.legend.floating") }</span>
+                        @rateLegend("swap", fixed)
                         <span>{ t(ctx, "quote.legend.kyc") }</span>
                         <span>{ t(ctx, "quote.legend.nofee") }</span>
                         <a href={ templ.SafeURL(l(ctx, "/cyphergoat-shield")) }>{ t(ctx, "quote.legend.ins") }</a>

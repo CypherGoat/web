@@ -29,6 +29,7 @@
         const flipBtn = $("swap-flip");
         const modeGroup = document.querySelector(".swap-mode");
         const modeHint = $("swap-mode-hint");
+        const rateGroup = $("swap-rate");
         const sendRow = form.querySelector('.swap-row[data-side="send"]');
         const recvRow = form.querySelector('.swap-row[data-side="receive"]');
         const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -101,6 +102,21 @@
             return currentMode === "pay" ? amount : est;
         }
 
+        // The computed field may carry a "~" estimate mark.
+        function plainAmount(v) {
+            return String(v || "").replace(/^~/, "");
+        }
+
+        function fixedRate() {
+            const r = rateGroup && rateGroup.querySelector('input[name="rate"]:checked');
+            return currentMode !== "pay" && !!r && r.value === "fixed";
+        }
+
+        function receiveLabel() {
+            if (currentMode === "pay") return cgT("you_get_exact", "You get exactly");
+            return fixedRate() ? cgT("you_get_fixed", "You get (fixed rate)") : cgT("you_get_est", "You get (estimated)");
+        }
+
         function setBusy(busy) {
             submitBtn.setAttribute("aria-busy", busy ? "true" : "false");
             submitLabel.textContent = busy ? cgT("comparing", "Comparing rates…") : (hasResults ? cgT("refresh", "Refresh rates") : cgT("compare", "Compare rates"));
@@ -151,7 +167,7 @@
         function setMode(next) {
             if (next === currentMode) return;
             // Keep the same trade: the computed value becomes the new input.
-            const carried = computedInput().value;
+            const carried = plainAmount(computedInput().value);
             currentMode = next;
             modeInput.value = next;
             modeGroup.dataset.mode = next;
@@ -159,6 +175,11 @@
                 b.setAttribute("aria-checked", b.dataset.mode === next ? "true" : "false");
             });
             modeHint.hidden = next !== "pay";
+            // "Receive exact" is always fixed-rate: no choice to offer.
+            if (rateGroup) {
+                rateGroup.hidden = next === "pay";
+                rateGroup.disabled = next === "pay";
+            }
 
             const editable = editableInput();
             const computed = computedInput();
@@ -187,7 +208,7 @@
             computed.value = "";
 
             $("amount-label").textContent = next === "pay" ? cgT("you_send_est", "You send (estimated)") : cgT("you_send", "You send");
-            $("estimated-label").textContent = next === "pay" ? cgT("you_get_exact", "You get exactly") : cgT("you_get_est", "You get (estimated)");
+            $("estimated-label").textContent = receiveLabel();
             sendRow.classList.toggle("swap-row--readonly", next === "pay");
             recvRow.classList.toggle("swap-row--readonly", next !== "pay");
 
@@ -216,6 +237,19 @@
             modeGroup.querySelector('button[data-mode="' + next + '"]').focus();
         });
 
+        // ── Rate type: floating or fixed ─────────────────────────
+        if (rateGroup) {
+            rateGroup.addEventListener("change", () => {
+                $("estimated-label").textContent = receiveLabel();
+                computedInput().value = "";
+                hideError();
+                track(fixedRate() ? "Rate Fixed" : "Rate Floating");
+                refetchIfShowing();
+            });
+            // Back/forward cache can restore a checked "fixed" radio.
+            $("estimated-label").textContent = receiveLabel();
+        }
+
         // ── Direction swap: keeps the amount, re-quotes if needed ──
         flipBtn.addEventListener("click", () => {
             const tmp = coins.send;
@@ -224,7 +258,7 @@
             renderCoin("send");
             renderCoin("receive");
             // Reverse the trade: what you would have received is now what you send.
-            const computedVal = computedInput().value;
+            const computedVal = plainAmount(computedInput().value);
             if (computedVal && parseFloat(computedVal) > 0) editableInput().value = computedVal;
             computedInput().value = "";
             flipBtn.classList.toggle("is-flipped");
@@ -300,6 +334,7 @@
             const r = raw.toLowerCase();
             if (status === 429) return [cgT("e429", "Too many requests."), cgT("e429_sub", "Wait a few seconds, then try again.")];
             if (status === 403) return [cgT("e403", "Session expired."), cgT("e403_sub", "Reload the page and try again.")];
+            if (r.indexOf("fixed-rate") !== -1) return [cgT("efixed", "Fixed rates aren't available right now."), cgT("efixed_sub", "Switch to a floating rate, or try again later.")];
             if (r.indexOf("parsing amount") !== -1) return [cgT("enter_amount", "Enter an amount."), ""];
             if (/\bmin(imum)?\b/.test(r)) return [cgT("emin", "Amount too small."), cgT("emin_sub", "This pair has a minimum amount. Try a larger amount.")];
             if (/\bmax(imum)?\b/.test(r)) return [cgT("emax", "Amount too large."), cgT("emax_sub", "No partner can take this much in one swap. Try a smaller amount, or contact us for large swaps.")];
@@ -347,7 +382,9 @@
 
         function updateComputedFromBest() {
             const best = container.querySelector('.quote[data-best="true"]');
-            computedInput().value = best ? best.dataset.display : "";
+            // Floating-rate payouts are estimates: mark them like the quote list.
+            const mark = currentMode !== "pay" && !fixedRate() ? "~" : "";
+            computedInput().value = best ? mark + best.dataset.display : "";
         }
 
         // ── Coin picker ──────────────────────────────────────────

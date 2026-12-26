@@ -154,6 +154,90 @@
     line-height: 1.45;
 }
 
+/* Rate type: floating or fixed. Real radios, so it works without JS;
+   the hint follows the checked radio via :has(). */
+.swap-rate {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 0.75rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.swap-rate[hidden] {
+    display: none;
+}
+
+.swap-rate__label {
+    float: left; /* lets a <legend> sit in the grid row */
+    padding: 0;
+    color: var(--cg-text-muted);
+    font-size: var(--cg-text-sm);
+    font-weight: 600;
+}
+
+.swap-rate__options {
+    display: inline-grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    justify-self: end;
+    padding: 3px;
+    border-radius: var(--cg-radius);
+    background: var(--cg-surface-sunken);
+    border: 1px solid var(--cg-border);
+}
+
+.swap-rate__options label {
+    position: relative;
+    cursor: pointer;
+}
+
+.swap-rate__options input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+
+.swap-rate__options span {
+    display: block;
+    min-width: 5.5rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 9px;
+    color: var(--cg-text-muted);
+    font-size: var(--cg-text-sm);
+    font-weight: 600;
+    text-align: center;
+    transition: color var(--cg-dur-fast) ease, background var(--cg-dur-fast) ease;
+}
+
+.swap-rate__options input:checked + span {
+    color: var(--cg-text);
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.swap-rate__options input:focus-visible + span {
+    outline: 2px solid rgba(165, 180, 252, 0.6);
+    outline-offset: 1px;
+}
+
+.swap-rate__hint {
+    grid-column: 1 / -1;
+    margin: 0.4rem 0 0;
+    color: var(--cg-text-faint);
+    font-size: var(--cg-text-xs);
+    line-height: 1.45;
+}
+
+.swap-rate:has(input[value="fixed"]:checked) .swap-rate__hint[data-rate="float"],
+.swap-rate:not(:has(input[value="fixed"]:checked)) .swap-rate__hint[data-rate="fixed"] {
+    display: none;
+}
+
 /* Rows: each side is a panel with label, amount and coin. */
 .swap-rows {
     position: relative;
@@ -682,9 +766,23 @@
     background: linear-gradient(180deg, rgba(97, 196, 146, 0.05), rgba(97, 196, 146, 0) 70%), var(--cg-surface);
 }
 
-.route-card--bridge {
+.quote--bridge {
     border-color: var(--cg-info-border);
-    background: linear-gradient(180deg, rgba(165, 180, 252, 0.05), rgba(165, 180, 252, 0) 70%), var(--cg-surface);
+}
+
+.quote__route {
+    display: grid;
+    gap: 0.1rem;
+    min-width: 0;
+}
+
+.quote__route small {
+    overflow: hidden;
+    color: var(--cg-text-muted);
+    font-size: var(--cg-text-xs);
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .route-card__top {

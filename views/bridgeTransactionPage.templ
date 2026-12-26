@@ -20,24 +20,90 @@ import (
     "strings"
 )
 
-// NOTE: rendered by the trade-creating /bridge/step3 URL: never poll here.
-templ BridgeTransactionPage(tx1, tx2 api.Transaction, quote api.BridgeQuote, bridgeGroupID string) {
-    @PageHeader("Send your deposit") {
+// bridgeLeg2Known: leg 2 was loaded from the API. When it wasn't, the page
+// still shows leg 1, and says leg 2's status is unavailable.
+func bridgeLeg2Known(tx2 api.Transaction) bool {
+	return tx2.Provider != ""
+}
+
+func bridgeFinal(tx1, tx2 api.Transaction) bool {
+	if TxStatus(tx1).IsProblem() && TxStatus(tx1).IsTerminal() {
+		return true // leg 1 never delivered: leg 2 will not move
+	}
+	return bridgeLeg2Known(tx2) && TxStatus(tx2).IsTerminal()
+}
+
+func bridgeHeadline(tx1, tx2 api.Transaction) string {
+	switch {
+	case txAwaitingDeposit(tx1):
+		return "Send one deposit to start your private swap"
+	case bridgeLeg2Known(tx2) && TxStatus(tx2) == StatusCompleted:
+		return "Private swap complete"
+	case TxStatus(tx1).IsProblem() || (bridgeLeg2Known(tx2) && TxStatus(tx2).IsProblem()):
+		return "Your private swap needs attention"
+	}
+	return "Private swap in progress"
+}
+
+// bridgeLeg1Headline describes leg 1 once funded. Its payout is XMR to leg 2,
+// not to the user, so the generic "sending to your wallet" wording is wrong.
+func bridgeLeg1Headline(tx1 api.Transaction) string {
+	switch TxStatus(tx1) {
+	case StatusCompleted:
+		return "Done: XMR sent on to leg 2"
+	case StatusSending:
+		return "Sending XMR to leg 2"
+	}
+	return statusHeadline(tx1)
+}
+
+// bridgeLeg2Headline: leg 2 is funded by leg 1, never by the user.
+func bridgeLeg2Headline(tx2 api.Transaction) string {
+	switch TxStatus(tx2) {
+	case StatusAwaitingDeposit, StatusUntracked:
+		return "Waiting for leg 1's XMR"
+	case StatusConfirming:
+		return "XMR received, confirming"
+	}
+	return statusHeadline(tx2)
+}
+
+// bridgeLiveStatus combines both legs so the page's poller reloads when
+// either one changes.
+func bridgeLiveStatus(tx1, tx2 api.Transaction) string {
+	return tx1.Status + "|" + tx2.Status
+}
+
+// BridgeTransactionPage is the page for a whole Private Route trade, at
+// /bridge/:id. It only ever shows a deposit address for leg 1: leg 2 is
+// funded by leg 1's payout. Safe to reload; it creates nothing.
+templ BridgeTransactionPage(tx1, tx2 api.Transaction) {
+    @PageHeader(bridgeHeadline(tx1, tx2)) {
         @flowAssets()
-        <div class="flow-page flow-page--wide">
+        <div class="flow-page flow-page--wide" data-tx-live data-status={ bridgeLiveStatus(tx1, tx2) } data-done={ boolAttr(bridgeFinal(tx1, tx2)) }>
             <div class="flow-top">
                 <span class="cg-chip cg-chip--info">Private route via XMR</span>
                 @flowSteps(3)
+                if !bridgeFinal(tx1, tx2) {
+                    <span class="tx-updated cg-js-only" id="tx-updated" aria-live="off">Updates automatically</span>
+                    <span class="tx-updated cg-nojs-only">Use "Refresh status" below for updates</span>
+                }
             </div>
             <div class="flow-card cg-card">
-                <h1 class="flow-title">Send one deposit to start your private swap</h1>
-                <p class="flow-sub">Send to the leg 1 address only. Leg 2 runs automatically once leg 1's XMR arrives.</p>
+                <h1 class="flow-title">{ bridgeHeadline(tx1, tx2) }</h1>
+                if txAwaitingDeposit(tx1) {
+                    <p class="flow-sub">Send to the leg 1 address below only. Leg 2 runs automatically once leg 1's XMR arrives.</p>
+                } else {
+                    <p class="flow-sub">Your swap is routed through Monero on two independent exchanges. There's nothing more to send.</p>
+                }
                 <dl class="flow-summary">
                     @summaryRow("You send") {
-                        @coinAmount(FormatFloat(quote.Leg1.SendAmount), tx1.Coin1, tx1.Network1)
+                        @coinAmount(FormatFloat(tx1.SendAmount), tx1.Coin1, tx1.Network1)
                     }
-                    @summaryRow("You get (estimated)") {
-                        @coinAmount(FormatAmount(quote.EstimatedReceive), tx2.Coin2, tx2.Network2)
+                    if bridgeLeg2Known(tx2) && txReceiveAmount(tx2) > 0 {
+                        @summaryRow(txReceiveLabel(tx2, false)) {
+                            @estCoinAmount(txReceiveEstimated(tx2), FormatAmount(txReceiveAmount(tx2)), tx2.Coin2, tx2.Network2)
+                        }
                     }
                     @summaryRow("Route") {
                         <span>{ tx1.Provider } → XMR → { tx2.Provider }</span>
@@ -45,20 +111,50 @@ templ BridgeTransactionPage(tx1, tx2 api.Transaction, quote api.BridgeQuote, bri
                 </dl>
             </div>
             <div style="margin-top:1rem">
-                @txLegDeposit("Leg 1", tx1, quote.Leg1.SendAmount, "")
+                if txAwaitingDeposit(tx1) {
+                    <p class="cg-label" style="margin-bottom:0.5rem">Leg 1 · { tx1.Provider } · { strings.ToUpper(tx1.Coin1) } → XMR</p>
+                    @txMainCard(tx1, false, false)
+                } else {
+                    @bridgeLegStatus("Leg 1 · "+tx1.Provider+" · "+strings.ToUpper(tx1.Coin1)+" → XMR", tx1, bridgeLeg1Headline(tx1))
+                }
             </div>
-            <div class="flow-card cg-card tx-leg" style="margin-top:1rem">
-                <p class="tx-leg__label">
-                    <span>Leg 2 · { tx2.Provider } · XMR → { strings.ToUpper(tx2.Coin2) }</span>
-                    if tx2.CGID != "" {
-                        <a href={ templ.URL("/transaction/" + tx2.CGID) } target="_blank" rel="noopener" class="cg-btn cg-btn--sm">Track this leg ↗</a>
-                    }
-                </p>
-                <p class="flow-sub" style="font-size:var(--cg-text-sm)">Nothing to send. You'll receive about { FormatAmount(quote.Leg2.ReceiveAmount) } { strings.ToUpper(tx2.Coin2) }.</p>
+            <div style="margin-top:1rem">
+                if bridgeLeg2Known(tx2) {
+                    @bridgeLegStatus("Leg 2 · "+tx2.Provider+" · XMR → "+strings.ToUpper(tx2.Coin2), tx2, bridgeLeg2Headline(tx2))
+                } else {
+                    <div class="flow-card cg-card tx-leg">
+                        <p class="tx-leg__label"><span>Leg 2</span></p>
+                        <p class="flow-sub" style="font-size:var(--cg-text-sm)">Leg 2's status isn't available right now. Nothing to send for it; check back shortly.</p>
+                    </div>
+                }
             </div>
-            <p class="flow-fineprint">Save both CypherGoat IDs. Use <a href="/track">Track swap</a> to check each leg later.</p>
-            @txSupport(firstTx(tx1, tx2))
+            <p class="flow-fineprint">Save the leg 1 CypherGoat ID{ " " }<span class="cg-mono">{ tx1.CGID }</span>. Enter it in <a href="/track">Track swap</a> to come back to this page.</p>
+            @txSupport(tx1)
+            <form method="get" action="" class="flow-fineprint">
+                <button type="submit" class="cg-btn cg-btn--ghost cg-btn--sm">Refresh status</button>
+            </form>
         </div>
         @Footer()
     }
+}
+
+// bridgeLegStatus is one leg's progress. It never shows a deposit address.
+templ bridgeLegStatus(label string, tx api.Transaction, headline string) {
+    {{ st := TxStatus(tx) }}
+    <div class="flow-card cg-card tx-leg">
+        <p class="tx-leg__label">
+            <span>{ label }</span>
+            @txTrackButton(tx)
+        </p>
+        <p class="tx-status">
+            <span class={ "tx-pulse", templ.KV("is-done", st == StatusCompleted), templ.KV("is-problem", st.IsProblem()) } aria-hidden="true"></span>
+            { headline }
+        </p>
+        if st.IsProblem() {
+            <p class="flow-sub" style="font-size:var(--cg-text-sm)">{ statusExplainer(tx) }</p>
+        } else if st == StatusAwaitingDeposit || st == StatusUntracked {
+            <p class="flow-sub" style="font-size:var(--cg-text-sm)">Nothing to send. This leg starts by itself.</p>
+        }
+        <p class="flow-hint">CypherGoat ID <span class="cg-mono" style="color:var(--cg-text-secondary)">{ tx.CGID }</span></p>
+    </div>
 }

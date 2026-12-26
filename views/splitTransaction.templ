@@ -98,7 +98,7 @@ templ SplitTransactionPage(tx1, tx2 api.Transaction, split api.SplitSuggestion, 
                         @coinAmount(FormatFloat(split.Part1.SendAmount + split.Part2.SendAmount), tx1.Coin1, tx1.Network1)
                     }
                     @summaryRow("You get (estimated)") {
-                        @coinAmount(FormatAmount(split.TotalReceive), tx1.Coin2, tx1.Network2)
+                        @estCoinAmount(true, FormatAmount(split.TotalReceive), tx1.Coin2, tx1.Network2)
                     }
                 </dl>
                 if leg1Err != "" || leg2Err != "" {

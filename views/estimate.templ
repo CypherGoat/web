@@ -76,10 +76,10 @@ templ splitCardBlock(split *api.SplitSuggestion, offers api.Estimates, sortKey s
             </span>
             @routeInfoLink()
         </div>
-        <div class="quote__amount">{ FormatAmount(split.TotalReceive) }<small>{ strings.ToUpper(offers.Coin2) }</small></div>
+        <div class="quote__amount">@approxNum(true, FormatAmount(split.TotalReceive))<small>{ strings.ToUpper(offers.Coin2) }</small></div>
         <div class="route-card__legs">
-            <div><strong>{ split.Part1.Exchange }</strong> · { FormatAmount(split.Part1.SendAmount) } { strings.ToUpper(offers.Coin1) } → { FormatAmount(split.Part1.ReceiveAmount) } { strings.ToUpper(offers.Coin2) }</div>
-            <div><strong>{ split.Part2.Exchange }</strong> · { FormatAmount(split.Part2.SendAmount) } { strings.ToUpper(offers.Coin1) } → { FormatAmount(split.Part2.ReceiveAmount) } { strings.ToUpper(offers.Coin2) }</div>
+            <div><strong>{ split.Part1.Exchange }</strong> · { FormatAmount(split.Part1.SendAmount) } { strings.ToUpper(offers.Coin1) } → @approxNum(true, FormatAmount(split.Part1.ReceiveAmount)) { strings.ToUpper(offers.Coin2) }</div>
+            <div><strong>{ split.Part2.Exchange }</strong> · { FormatAmount(split.Part2.SendAmount) } { strings.ToUpper(offers.Coin1) } → @approxNum(true, FormatAmount(split.Part2.ReceiveAmount)) { strings.ToUpper(offers.Coin2) }</div>
         </div>
         <div class="route-card__bottom">
             <span class="quote__delta">
@@ -105,35 +105,51 @@ templ splitCardBlock(split *api.SplitSuggestion, offers api.Estimates, sortKey s
     </div>
 }
 
-templ bridgeCardBlock(bridge *api.BridgeQuote, offers api.Estimates) {
-    <div class="route-card route-card--bridge">
-        <div class="route-card__top">
-            <span class="cg-chip cg-chip--info">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l3 6 6 1-4.5 4.5L18 20l-6-3-6 3 1.5-6.5L3 9l6-1z"></path></svg>
-                { t(ctx, "quote.bridge.chip") }
+// bridgeRow is the Private Route (coin1 -> XMR -> coin2 on two exchanges)
+// as one more provider in the quote list. It sorts with the other quotes but
+// is never "best": the best-rate chip and the estimate field stay on direct
+// swaps.
+templ bridgeRow(bridge *api.BridgeQuote, offers api.Estimates) {
+    <form method="GET" action={ l(ctx, "/bridge/step2") }
+        class="quote quote--bridge"
+        data-kyc={ fmt.Sprintf("%d", bridge.KYCScore) }
+        data-value={ fmt.Sprintf("%f", bridge.EstimatedReceive) }
+        data-display={ FormatAmount(bridge.EstimatedReceive) }
+        data-best="false"
+        aria-label={ fmt.Sprintf("%s: %s %s", t(ctx, "quote.bridge.chip"), FormatAmount(bridge.EstimatedReceive), strings.ToUpper(offers.Coin2)) }>
+        <input type="hidden" name="coin1" value={ offers.Coin1 }/>
+        <input type="hidden" name="coin2" value={ offers.Coin2 }/>
+        <input type="hidden" name="network1" value={ offers.Network1 }/>
+        <input type="hidden" name="network2" value={ offers.Network2 }/>
+        <input type="hidden" name="amount" value={ strconv.FormatFloat(bridge.Leg1.SendAmount, 'f', -1, 64) }/>
+        <input type="hidden" name="exchange1" value={ bridge.Leg1.Exchange }/>
+        <input type="hidden" name="exchange2" value={ bridge.Leg2.Exchange }/>
+        <input type="hidden" name="xmramount" value={ strconv.FormatFloat(bridge.Leg1.ReceiveAmount, 'f', -1, 64) }/>
+        <input type="hidden" name="finalamount" value={ strconv.FormatFloat(bridge.Leg2.ReceiveAmount, 'f', -1, 64) }/>
+        <input type="hidden" name="estimateid" value={ fmt.Sprintf("%d", offers.EstimateId) }/>
+        <div class="quote__who">
+            <span class="quote__route">
+                <span>{ t(ctx, "quote.bridge.chip") }</span>
+                <small>{ bridge.Leg1.Exchange } → XMR → { bridge.Leg2.Exchange }</small>
             </span>
-            @routeInfoLink()
         </div>
-        <div class="quote__amount">{ FormatAmount(bridge.EstimatedReceive) }<small>{ strings.ToUpper(offers.Coin2) }</small></div>
-        <div class="route-card__legs">
-            <div><strong>{ bridge.Leg1.Exchange }</strong> · { FormatAmount(bridge.Leg1.SendAmount) } { strings.ToUpper(offers.Coin1) } → { FormatAmount(bridge.Leg1.ReceiveAmount) } XMR</div>
-            <div><strong>{ bridge.Leg2.Exchange }</strong> · { FormatAmount(bridge.Leg2.SendAmount) } XMR → { FormatAmount(bridge.Leg2.ReceiveAmount) } { strings.ToUpper(offers.Coin2) }</div>
+        <div class="quote__amount">
+            @approxNum(true, FormatAmount(bridge.EstimatedReceive))<small>{ strings.ToUpper(offers.Coin2) }</small>
         </div>
-        <div class="route-card__bottom">
-            <span class="quote__delta">{ t(ctx, "quote.bridge.note") }</span>
-            <a href={ templ.URL(l(ctx, fmt.Sprintf("/bridge/step2?coin1=%s&coin2=%s&network1=%s&network2=%s&amount=%s&exchange1=%s&exchange2=%s&xmramount=%s&finalamount=%s&estimateid=%d",
-                url.QueryEscape(offers.Coin1), url.QueryEscape(offers.Coin2),
-                url.QueryEscape(offers.Network1), url.QueryEscape(offers.Network2),
-                url.QueryEscape(strconv.FormatFloat(bridge.Leg1.SendAmount, 'f', -1, 64)),
-                url.QueryEscape(bridge.Leg1.Exchange), url.QueryEscape(bridge.Leg2.Exchange),
-                url.QueryEscape(strconv.FormatFloat(bridge.Leg1.ReceiveAmount, 'f', -1, 64)),
-                url.QueryEscape(strconv.FormatFloat(bridge.Leg2.ReceiveAmount, 'f', -1, 64)),
-                offers.EstimateId))) }
-                class="cg-btn cg-btn--primary cg-btn--sm">
-                { t(ctx, "quote.bridge.select") }
-            </a>
+        <div class="quote__chips">
+            @verificationChip(bridge.KYCScore, bridge.Log)
         </div>
-    </div>
+        <div class="quote__delta">
+            if d := bridgeDelta(ctx, bridge, offers); d != "" {
+                { d }
+            } else {
+                { t(ctx, "quote.bridge.note") }
+            }
+        </div>
+        <div class="quote__action">
+            <button class="cg-btn cg-btn--sm" type="submit">{ t(ctx, "quote.select") }</button>
+        </div>
+    </form>
 }
 
 // verificationChip shows the provider's KYC tier as a numbered rank
@@ -190,11 +206,7 @@ templ EstimateCard(offers api.Estimates, mode string, rateSplit *api.SplitSugges
         </div>
         if usable > 0 {
             <p class="quote-legend">
-                if mode == "pay" {
-                    <span>{ t(ctx, "quote.legend.fixed") }</span>
-                } else {
-                    <span>{ t(ctx, "quote.legend.floating") }</span>
-                }
+                @rateLegend(mode, offers.Fixed)
                 <span>{ t(ctx, "quote.legend.kyc") }</span>
                 <span>{ t(ctx, "quote.legend.nofee") }</span>
                 <a href={ templ.SafeURL(l(ctx, "/cyphergoat-shield")) } target="_blank" rel="noopener">{ t(ctx, "quote.legend.ins") }</a>
@@ -206,9 +218,6 @@ templ EstimateCard(offers api.Estimates, mode string, rateSplit *api.SplitSugges
         if kycSplit != nil {
             @splitCardBlock(kycSplit, offers, "kyc")
         }
-        if bridge != nil {
-            @bridgeCardBlock(bridge, offers)
-        }
         if usable == 0 {
             <div class="quote-empty">
                 <h3>{ t(ctx, "quote.empty.t") }</h3>
@@ -216,13 +225,31 @@ templ EstimateCard(offers api.Estimates, mode string, rateSplit *api.SplitSugges
             </div>
         }
         <div class="quote-list" id="estimates-container-estimates" data-mode={ mode }>
-            for _, offer := range offers.Results {
+            {{ bridgeAt := bridgeIndex(bridge, offers) }}
+            for i, offer := range offers.Results {
+                if i == bridgeAt {
+                    @bridgeRow(bridge, offers)
+                }
                 if !(offer.SendAmount == 0) {
                     @quoteRow(offer, offers, mode, offers.EstimateId)
                 }
             }
+            if bridge != nil && bridgeAt == len(offers.Results) {
+                @bridgeRow(bridge, offers)
+            }
         </div>
     </div>
+}
+
+// rateLegend says what the quoted amounts mean for the rate type.
+templ rateLegend(mode string, fixed bool) {
+    if mode == "pay" {
+        <span>{ t(ctx, "quote.legend.fixed") }</span>
+    } else if fixed {
+        <span>{ t(ctx, "quote.legend.fixed_swap") }</span>
+    } else {
+        <span>{ t(ctx, "quote.legend.floating") }</span>
+    }
 }
 
 // quoteRow is one exchange quote. Shared by the HTMX list and the no-JS page.
@@ -244,6 +271,9 @@ templ quoteRow(offer api.Estimate, offers api.Estimates, mode string, estimateId
                         <input type="hidden" name="partner" value={ offer.ExchangeName }/>
                         <input type="hidden" name="mode" value={ mode }/>
                         <input type="hidden" name="estimateid" value={ fmt.Sprintf("%d", estimateId) }/>
+                        if offers.Fixed {
+                            <input type="hidden" name="rate" value="fixed"/>
+                        }
                         <div class="quote__who">
                             if offer.NoTextURL != "" {
                                 <img src={ offer.NoTextURL } alt="" loading="lazy" width="28" height="28"/>
@@ -256,7 +286,7 @@ templ quoteRow(offer api.Estimate, offers api.Estimates, mode string, estimateId
                             if mode == "pay" {
                                 { FormatAmount(offer.SendAmount) }<small>{ strings.ToUpper(offer.Coin1) }</small>
                             } else {
-                                { FormatAmount(offer.ReceiveAmount) }<small>{ strings.ToUpper(offer.Coin2) }</small>
+                                @approxNum(!offers.Fixed, FormatAmount(offer.ReceiveAmount))<small>{ strings.ToUpper(offer.Coin2) }</small>
                             }
                         </div>
                         <div class="quote__chips">

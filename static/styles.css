@@ -369,6 +369,12 @@ body {
     font-variant-numeric: tabular-nums;
 }
 
+/* "~" before a floating-rate amount: an estimate, not exact. */
+.cg-approx {
+    margin-right: 0.06em;
+    opacity: 0.6;
+}
+
 /* A value the user may need to copy: address, memo, ID. */
 .cg-copyfield {
     display: flex;
