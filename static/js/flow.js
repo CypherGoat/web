@@ -117,7 +117,10 @@
 
             function poll() {
                 if (document.hidden) return;
-                fetch(location.href, { headers: { "Accept": "text/html" }, cache: "no-store", credentials: "same-origin" })
+                // X-Requested-With tells the gate this is the page's own
+                // status check, not a page view (Tor Browser over plain-HTTP
+                // onion may send no Fetch Metadata to say so).
+                fetch(location.href, { headers: { "Accept": "text/html", "X-Requested-With": "fetch" }, cache: "no-store", credentials: "same-origin" })
                     .then(function (r) { return r.ok ? r.text() : Promise.reject(r.status); })
                     .then(function (html) {
                         failures = 0;
